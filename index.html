@@ -583,6 +583,8 @@ var HL = (function () {
   // where a spirit is shown. One that shows itself does it nearer than it hid; one caught unaware comes right up to the bed.
   function posNow(sub, route, t) {
     const p = sub.pos(t); if (sub.cls !== 'T' || sub.atk || sub.route === 'P') return p;
+    // whoever is sitting, kneeling or hanging belongs to the thing they are on: they look up at you from there, they do not come out to meet you
+    if (sub.fixed || (HL.G3 && HL.G3.anchored && HL.G3.anchored(sub))) return p;
     const r = CTX.react, e1 = r && r.id === sub.id ? loomEnv(t - r.t0) : 0, e2 = sub.secret ? 0 : smooth((t - phaseT(sub)) / 0.4); if (e1 <= 0 && e2 <= 0) return p;
     const cam = camAt(route, t), dx = p[0] - cam.eye[0], dz = p[2] - cam.eye[2], dh = Math.hypot(dx, dz) || 1, dT = 1.7 + 1.1 * sub.rad(), dL = Math.max(dT + 1.5, 0.45 * dh);
     const D = lerp(lerp(dh, Math.min(dh, dL), e2), Math.min(dh, dT), e1), k = 0.6 * Math.max(e1, 0.6 * e2), fl = Math.hypot(cam.f[0], cam.f[2]) || 1, ux = lerp(dx / dh, cam.f[0] / fl, k), uz = lerp(dz / dh, cam.f[2] / fl, k), n = Math.hypot(ux, uz) || 1, yT = cam.eye[1] - 0.22;
@@ -1570,8 +1572,8 @@ HL.G3 = (function () {
       lay.length = 0; let turn = 0, back = 0, lift = 0, look = base.look || 0, bow = 0, shake = 0, used = 0, usedL = 0, jolt = 0, hide = -1, away = 0; const half = d.seated ? 'u' : null;
       // it has noticed you and it is leaving: a start, then it turns and runs (one that is sitting only looks up, and goes)
       const flee = (qn) => { if (qn < 0) return; if (half) { jolt = smooth(qn / 0.1) * (1 - smooth((qn - 0.5) / 0.4)); look = Math.max(look, smooth(qn / 0.2)); mixE(e, { browUp: 1, eye: 1.1, jaw: 0.5 }, smooth(qn / 0.15)); return; }
-        const w0 = smooth(qn / 0.08) * (1 - smooth((qn - 0.32) / 0.2)), w1 = smooth((qn - 0.3) / 0.25); put(d.flinch || 'Hit_Chest', qn, w0, null, 'r0', false); put('Jog_Fwd_Loop', qn * 1.1, w1, null, 'f'); used += Math.min(1, w0 + w1); usedL = used;
-        mixE(e, { browUp: 1, eye: 1.1, jaw: 0.6, brow: 0.4 }, Math.max(w0, w1)); look = Math.max(look, w0); away = smooth((qn - 0.3) / 0.35); back = 2.8 * Math.max(0, qn - 0.45); };
+        const w0 = 0.3 * smooth(qn / 0.07) * (1 - smooth((qn - 0.16) / 0.18)), w1 = smooth((qn - 0.34) / 0.25), see = smooth(qn / 0.12) * (1 - smooth((qn - 0.34) / 0.2)); put(d.flinch || 'Hit_Chest', 0.04 + qn * 0.6, w0, null, 'r0', false); put('Jog_Fwd_Loop', qn * 1.1, w1, null, 'f'); used += Math.min(1, w0 + w1); usedL = used;
+        mixE(e, { browUp: 1, eye: 1.1, jaw: 0.6, brow: 0.4 }, Math.max(see, w1)); look = Math.max(look, see); away = smooth((qn - 0.34) / 0.35); back = 2.8 * Math.max(0, qn - 0.5); };
       if (base.talk) e.jaw = Math.max(e.jaw, 0.1 + 0.14 * sin(t * 9.1) * sin(t * 2.3 + 1));
       if (r > 0) mixE(e, { brow: -1, jaw: 0.08 + 0.25 * r, eye: 1.08 }, r);
       const A = d.atk, struck = s.kind === 'strike' || s.kind === 'scare';
@@ -1583,7 +1585,7 @@ HL.G3 = (function () {
           turn = smooth(q / 0.15);
         } else {
           const xr = d.rxs ? d.rxs[i % d.rxs.length] : d.rx || 'wave', X = typeof xr === 'string' ? RX[xr] : xr, w0 = smooth((q - 0.03) / 0.08) * (1 - smooth((q - 0.36) / 0.24)), w1 = smooth((q - 0.4) / 0.3) * (1 - smooth((q - (s.dur - 1.4)) / 0.6)), qq = Math.max(0, q - 0.4);
-          if (half) { jolt = w0; put(X.clip, qq * (X.rate || 1) + (X.t0 || 0), w1, half, 'r', X.loop); used += w1; } else { put(d.flinch || 'Hit_Chest', q - 0.03, w0, null, 'r0', false); put(X.clip, qq * (X.rate || 1) + (X.t0 || 0), w1, null, 'r', X.loop); used += Math.min(1, w0 + w1); usedL = used; }
+          if (half) { jolt = w0; put(X.clip, qq * (X.rate || 1) + (X.t0 || 0), w1, half, 'r', X.loop); used += w1; } else { put(d.flinch || 'Hit_Chest', 0.04 + (q - 0.03) * 0.6, w0 * 0.35, null, 'r0', false); put(X.clip, qq * (X.rate || 1) + (X.t0 || 0), w1, null, 'r', X.loop); used += Math.min(1, w0 * 0.35 + w1); usedL = used; }
           mixE(e, { browUp: 1, eye: 1.35, jaw: 0.55, brow: 0.2 }, w0); if (X.face) mixE(e, X.face, w1); if (X.talk) e.jaw += w1 * 0.16 * sin(qq * 10) * sin(qq * 2.6 + 0.5);
           turn = smooth((q - 0.05) / 0.15) * (1 - smooth((q - (s.dur - 1.0)) / 0.6)); look = Math.max(look, (X.look == null ? 1 : X.look) * Math.max(w0, w1)); lift += (X.lift || 0) * w1;
           if (X.bow) bow = w1 * smooth((qq - 0.2) / 0.5) * (1 - smooth((qq - 1.7) / 0.6)); if (X.shake) shake = w1 * 0.22 * sin(qq * 5.5);
@@ -1595,8 +1597,9 @@ HL.G3 = (function () {
       if (s.face) Object.assign(e, s.face); if (!(s.kind === 'seen' && !s.hostile) && !half) usedL = used;
       layM(s.clip ? { clip: s.clip } : base, base.by === 'rage' && !s.clip ? r * (st.clips[base.clip].duration - 0.01) / (base.rate || 1) : t, clamp(1 - usedL, 0, 1), clamp(1 - used, 0, 1), 'b');
       Object.keys(acts).forEach((k) => { acts[k].setEffectiveWeight(0); }); lay.forEach((p) => { p[0].setEffectiveWeight(p[0].getEffectiveWeight() + p[1]); }); mixer.update(0);
-      lift += (base.lift || 0) * clamp(1 - usedL, 0, 1); Fg.yawOff = (base.yaw || 0) * (1 - turn) + PI * away; fx = { e: e, look: look, bow: bow + (d.bow || 0), shake: shake, hunch: d.hunch || 0, lean: (base.lean || 0) - 0.16 * jolt + (base.sway ? base.sway[0] * sin(t * base.sway[1]) : 0) };
+      lift += (base.lift || 0) * clamp(1 - usedL, 0, 1); Fg.yawOff = (base.yaw || 0) * (1 - turn) + PI * away; fx = { e: e, look: look, bow: bow + (d.bow || 0), shake: shake, hunch: d.hunch || 0, lean: (base.lean || 0) - 0.16 * jolt + (base.sway && !d.seated ? base.sway[0] * sin(t * base.sway[1]) : 0) }; Fg.swing = base.sway && d.seated ? base.sway[0] * sin(t * base.sway[1]) : 0;
       U.uTintK.value = 0.45 * r; U.uRim.value.setRGB(lerp(0.42, 1.0, r), lerp(0.62, 0.32, r), lerp(1.0, 0.22, r)); U.uAppear.value = s.a; U.uTime.value = s.wall; U.uFeet.value = s.feet + (d.fade == null ? 0.04 : d.fade); U.uFade.value = 0.5 * sc; U.uHide.value = hide; U.uPlain.value = s.plain ? 1 : 0; U.uAlpha.value = s.plain ? 1 : 0.95; U.uGain.value = s.gain || 0.7;
+      Fg.dbg = { kind: s.kind, q: +(+s.q).toFixed(2), dur: +(+s.dur).toFixed(2), lay: lay.map((p) => [p[0].getClip().name, +p[1].toFixed(2), +p[0].time.toFixed(2)]) };
       return { back: back, lift: lift * sc, turn: Math.max(turn, away) };
     };
     // after the figure has been placed: the small things laid over the motion (a bow, a look, a face)
@@ -1634,7 +1637,7 @@ HL.G3 = (function () {
     laundress: { form: 'f', sheet: { col: [0.86, 0.87, 0.82] }, h: 1.7, c: 1.05, base: { clip: 'Zombie_Idle_Loop', rate: 0.8 }, rx: 'boo', flinch: 'Hit_Head' },
     hider2: { form: 'f', kid: 1, h: 1.14, big: 1.62, c: 0.72, seated: 1, base: { clip: 'Sitting_Idle_Loop', lift: 0.22 }, rx: 'wave', top: [0.72, 0.74, 0.7], arms: [0.72, 0.74, 0.7], skirt: { hem: 0.55, flare: 0.05, col: [0.72, 0.74, 0.7] }, bare: { legs: 1 }, hair: 'crop', hairCol: MIDH, fade: -0.2 },
     attendant: Object.assign({}, DOCTOR, { c: 1.0, base: { clip: 'Idle_Lantern_Loop' }, rx: 'deadpan', hair: null, apron: { col: [0.52, 0.54, 0.52], hem: 0.42 }, props: { R: 'clip' } }),
-    students: { c: 0.6, multi: () => [-0.85, -0.42, 0, 0.42, 0.85].map((x, i) => ({ x: x, y: (i % 2) * 0.22, z: -(i % 2) * 0.35, d: Object.assign({}, DOCTOR, { skirt: null, seated: 1, form: i === 1 || i === 3 ? 'f' : 'm', h: (i === 1 || i === 3 ? 1.62 : 1.7) + 0.02 * i, base: { clip: i % 2 ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop', t0: i * 0.7, talk: i % 2 }, hair: ['parted', 'buns', 'buzz', 'long', 'parted'][i], hairCol: [MIDH, [0.5, 0.4, 0.26], DARKH, [0.42, 0.3, 0.2], [0.26, 0.22, 0.2]][i], rxs: ['wave', 'talk', 'yes', 'shy', 'wave'], fade: -0.3 }) })) },
+    students: { c: 0.6, multi: () => [-0.85, -0.42, 0, 0.42, 0.85].map((x, i) => ({ x: x, y: (i % 2) * 0.22, z: -(i % 2) * 0.35, d: Object.assign({}, DOCTOR, { skirt: null, seated: 1, form: i === 1 || i === 3 ? 'f' : 'm', h: (i === 1 || i === 3 ? 1.62 : 1.7) + 0.02 * i, base: i % 2 ? { clip: 'Sitting_Idle_Loop', upper: 'Idle_TalkingPhone_Loop', t0: i * 0.7, talk: 1 } : { clip: 'Sitting_Idle_Loop', t0: i * 0.7 }, hair: ['parted', 'buns', 'buzz', 'long', 'parted'][i], hairCol: [MIDH, [0.5, 0.4, 0.26], DARKH, [0.42, 0.3, 0.2], [0.26, 0.22, 0.2]][i], rxs: ['wave', 'talk', 'yes', 'shy', 'wave'], fade: -0.3 }) })) },
     patient: Object.assign({}, PATIENT, { c: 0.36, seated: 1, base: { clip: 'Sitting_Talking_Loop', lift: -0.5, talk: 1 }, rx: 'plead', hair: null, hat: { k: 'band', col: WHITE }, fade: -0.1 }),
     sister2: Object.assign({}, NURSE, { c: 1.0, base: { clip: 'Walk_Formal_Loop', upper: 'Idle_Torch_Loop', rate: 0.8 }, rx: 'lampup', cape: { col: RED }, props: { L: 'lamp' } }),
     round: { c: 1.0, count: () => clamp(HL.groupN(), 1, 9), multi: () => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const rw = i < 5 ? 0 : 1, k = rw ? i - 5 : i, x = (k - (rw ? 1.5 : 2)) * 0.56 + rw * 0.28; return { x: x, z: -rw * 0.6, d: Object.assign({}, [NURSE, PATIENT, DOCTOR][i % 3], { base: { clip: ['Idle_Loop', 'Zombie_Idle_Loop', 'Idle_FoldArms_Loop'][i % 3], t0: i * 0.9 }, rxs: ['stern', 'plead', 'bow', 'wave', 'deadpan'], h: 1.62 + 0.035 * ((i * 5) % 5), cape: i === 0 ? { col: RED } : null }) }; }) },
@@ -1706,7 +1709,7 @@ HL.G3 = (function () {
     wellgirl: WOMAN({ h: 1.5, c: 0.95, col: CREAM, apron: { col: [0.9, 0.88, 0.8], hem: 0.3 }, base: { clip: 'Chest_Open', rate: 0.8 }, rx: 'shy', hairCol: [0.5, 0.36, 0.2] }),
     dancers: { c: 1.1, orbit: [1.25, 0.9], multi: () => [0, 1, 2, 3].map((i) => ({ d: (i % 2 ? SMOCK : WOMAN)({ h: i % 2 ? 1.72 : 1.62, col: [CREAM, null, [0.86, 0.72, 0.7], null][i], hat: i % 2 ? { k: 'brim', col: BARK } : { k: 'crown', col: [0.9, 0.5, 0.5] }, skirt: i % 2 ? null : undefined, base: { clip: 'Jog_Fwd_Loop', rate: 0.75, t0: i * 0.4 }, rxs: ['dance'] }) })) },
     fiddler: SMOCK({ skirt: COAT(MOSS, 0.5), top: { hi: MOSS, lo: BARK }, arms: MOSS, base: { clip: 'Idle_Loop', upper: 'Idle_TalkingPhone_Loop', sway: [0.08, 3] }, rx: 'bow', props: { R: 'fiddle', L: 'bowstick' } }),
-    feast: { c: 0.5, multi: () => ['fox', 'owl', 'hare'].map((k, i) => ({ x: (i - 1) * 0.66, d: MASKED(k, { h: 1.7, seated: 1, cape: null, base: { clip: i === 1 ? 'Sitting_Idle_Loop' : 'Sitting_Talking_Loop', t0: i, look: 0.5 }, rxs: ['yes', 'wave', 'deadpan'], fade: -0.2 }) })) },
+    feast: { c: 0.5, fixed: 1, multi: () => ['fox', 'owl', 'hare'].map((k, i) => ({ x: (i - 1) * 0.66, d: MASKED(k, { h: 1.7, seated: 1, cape: null, base: i === 0 ? { clip: 'Sitting_Idle_Loop', upper: 'Consume', urate: 0.45, t0: 0.4, look: 0.3 } : i === 1 ? { clip: 'Sitting_Idle_Loop', t0: 1, look: 0.5 } : { clip: 'Sitting_Idle_Loop', upper: 'Idle_TalkingPhone_Loop', t0: 2, look: 0.5, talk: 1 }, rxs: ['yes', 'wave', 'deadpan'], fade: -0.2 }) })) },
     hare: MASKED('hare', { h: 1.52, c: 0.85, base: { clip: 'Idle_Loop', look: 1, sway: [0.12, 1.3] }, rx: 'bow' }),
     ringer: SMOCK({ base: { clip: 'TreeChopping_Loop', rate: 0.6 }, rx: 'yes' }),
     wassail: SMOCK({ h: 1.76, top: { hi: RUSSET, lo: BARK }, arms: RUSSET, skirt: COAT(RUSSET, 0.5), base: { clip: 'Idle_Rail_Call', talk: 1, face: { jaw: 0.5 }, sway: [0.06, 2.2] }, rx: 'dance', props: { L: 'bowl' }, girth: 1.15 }),
@@ -1724,14 +1727,17 @@ HL.G3 = (function () {
   });
 
   /* ---------- an instance for one subject: one figure or several ---------- */
-  const pool = {}, defOf = (sub) => DEF[sub.id] || DEF[sub.spr];
+  const pool = {}, defOf = (sub) => DEF[sub.id] || DEF[sub.spr], anch = {};
+  // sitting, kneeling or hanging (a group counts if all of it is): such a spirit stays with the thing it is on
+  const anchored = (sub) => { if (anch[sub.id] != null) return anch[sub.id]; const d = defOf(sub); let v = false; try { v = !!d && !!(d.seated || d.fixed || d.flip || (d.multi && d.multi(sub).every((q) => q.d.seated))); } catch (e) {} return (anch[sub.id] = v); };
   function make(sub) {
     const def = defOf(sub); if (!def || !st.ready) return null;
     const root = new T3.Group(), figs = [], h = sub.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7;
     (def.multi ? def.multi(sub) : [{ d: def }]).forEach((q, i) => { const Fg = figure(q.d, i + h, sub); Fg.off = [q.x || 0, q.y || 0, q.z || 0]; root.add(Fg.root); figs.push(Fg); });
     return { root: root, def: def, figs: figs, flat: (r) => !!r.sub.atk && (def.off || 'knock') === 'knock' && r.dt > 0.5, focus: (v) => { const Fg = figs[def.multi ? Math.min(2, figs.length - 1) : 0]; Fg.B.Head.getWorldPosition(v); v.y += 0.07 * Fg.sc; return { yaw: root.rotation.y + (def.multi ? 0 : Fg.yawOff), d: def.multi ? 5.6 : 1.0 * Fg.sc + 0.3, up: def.multi ? -0.12 : 0.0 }; }, update: (s) => {
       const yaw = Math.atan2(s.cam[0] - s.pos[0], s.cam[2] - s.pos[2]), feet = s.pos[1] - def.c, n = def.count ? Math.min(figs.length, def.count()) : figs.length; let back = 0;
-      figs.forEach((Fg, i) => { Fg.root.visible = i < n; if (i >= n) return; const o = Fg.update(Object.assign({ feet: feet }, s), i); if (Math.abs(o.back) > Math.abs(back)) back = o.back; Fg.root.position.set(Fg.off[0], Fg.off[1] + o.lift, Fg.off[2]); Fg.root.rotation.y = Fg.yawOff;
+      figs.forEach((Fg, i) => { Fg.root.visible = i < n; if (i >= n) return; const o = Fg.update(Object.assign({ feet: feet }, s), i); if (Math.abs(o.back) > Math.abs(back)) back = o.back; Fg.root.position.set(Fg.off[0], Fg.off[1] + o.lift, Fg.off[2]); Fg.root.rotation.y = Fg.yawOff; Fg.root.rotation.x = 0;
+        if (Fg.swing) { const L = 2.1 * Fg.sc, a = Fg.swing; Fg.root.rotation.x = -a; Fg.root.position.y += L * (1 - cos(a)) + 0.45 * Fg.sc * (1 - cos(a)); Fg.root.position.z += L * sin(a); }   // about the bough the ropes hang from
         if (def.orbit) { const an = s.t * def.orbit[1] + i * TAU / figs.length; Fg.root.position.set(cos(an) * def.orbit[0], Fg.off[1] + o.lift, sin(an) * def.orbit[0]); Fg.root.rotation.y = (-an - yaw) * (1 - o.turn) + Fg.yawOff; } });
       root.position.set(s.pos[0] - sin(yaw) * back, feet, s.pos[2] - cos(yaw) * back); root.rotation.y = yaw; root.updateMatrixWorld(true);
       figs.forEach((Fg, i) => { if (i < n) Fg.finish(s); });
@@ -1750,7 +1756,7 @@ HL.G3 = (function () {
   }
   // build a case's figures a few at a time before anyone photographs them, so the first reveal does not stall the ride
   function warm(subs, each) { const todo = subs.filter((q) => defOf(q) && !(q.id in pool)); const step = () => { const q = todo.shift(); if (!q) return; try { const f = get(q); if (f && each) each(f); } catch (e) {} setTimeout(step, 80); }; step(); }
-  return { load: load, make: make, get: get, snap: snap, warm: warm, has: (sub) => !!defOf(sub), figure: figure, DEF: DEF, pool: pool, RX: RX, st: st, P: P };
+  return { load: load, make: make, get: get, snap: snap, warm: warm, has: (sub) => !!defOf(sub), figure: figure, DEF: DEF, pool: pool, RX: RX, st: st, P: P, anchored: anchored };
 })();
 
 /* ===== HOLLOW LINE · casting: every spirit, every motion, on one page (#cast) ===== */
@@ -1836,6 +1842,8 @@ HL.Props = (function () {
   function put(name, x, y, z, yaw, k, parent, tint) {
     const g = geo(name); if (!g) return null; const m = new T3.Mesh(g, mat(tint)); m.position.set(x, y, z); m.rotation.y = yaw || 0; if (k && k !== 1) m.scale.setScalar(k); m.castShadow = true; m.receiveShadow = true; m.userData.prop = name; if (parent) parent.add(m); return m;
   }
+  // the window glass of a house as a lit surface of its own, standing exactly where the house's windows are
+  function glow(name, x, y, z, yaw, k, parent, color) { const g = geo(name + 'Glow'); if (!g) return null; const key = 'glow' + color, m = new T3.Mesh(g, st.mats[key] || (st.mats[key] = new T3.MeshBasicMaterial({ color: color, fog: true }))); m.position.set(x, y, z); m.rotation.y = yaw || 0; if (k && k !== 1) m.scale.setScalar(k); m.userData.noCast = true; if (parent) parent.add(m); return m; }
   const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
   /* someone who stands things along a track, and will not stand one where something already is.
@@ -1852,7 +1860,7 @@ HL.Props = (function () {
       q = q || {}; if (!has(name)) return null; const g = K.place(route, s, side, q.up || 0); let y = 0;
       if (o.clear && q.check !== false) { g.updateMatrixWorld(true); g.getWorldPosition(wp); const sz = size(name); if (onLine(wp.x, wp.z, o.clear + (q.away != null ? q.away : Math.min(1.6, Math.max(sz[0], sz[2]) * 0.42 * (q.k || 1))))) { if (g.parent) g.parent.remove(g); return null; } }
       if (q.check !== false) { g.updateMatrixWorld(true); g.getWorldPosition(wp); const sz = size(name), y0 = free(wp.x, wp.y - (q.up || 0), wp.z, q.r || Math.max(sz[0], sz[2]) * 0.42 * (q.k || 1)); if (y0 == null) { if (g.parent) g.parent.remove(g); return null; } y = y0 - wp.y + (q.up || 0); }
-      const m = put(name, 0, y, 0, (q.yaw || 0) * PI / 180, q.k || 1, g, q.tint != null ? q.tint : o.tints && o.tints[name] != null ? o.tints[name] : o.tint); m.userData.dressed = 1; m.updateMatrixWorld(true); if (targets) targets.push(m); made++; return m;
+      const m = put(name, 0, y, 0, (q.yaw || 0) * PI / 180, q.k || 1, g, q.tint != null ? q.tint : o.tints && o.tints[name] != null ? o.tints[name] : o.tint); m.userData.dressed = 1; m.updateMatrixWorld(true); if (targets) targets.push(m); made++; if (o.glow != null && (made * 7) % 5 < 3) glow(name, 0, y, 0, (q.yaw || 0) * PI / 180, q.k || 1, g, o.glow); return m;
     }
     function scatter(q) {
       const rnd = rng(q.seed || 1); let n = 0;
@@ -1942,7 +1950,7 @@ HL.Props = (function () {
     if (hump) { const h = new T3.Mesh(new T3.SphereGeometry(0.3, 8, 6), new T3.MeshLambertMaterial({ color: 0x5c4a3e })); h.scale.set(1.15, 0.5, 2.6); h.position.set(0, 0.64, 0.2); h.castShadow = true; b.add(h); }
     put('nightstand', sd * 0.72, 0, -0.95, -sd * PI / 2, 1, g, tint == null ? 0xa4aca0 : tint); return b;
   }
-  return { load: load, has: has, size: size, geo: geo, mat: mat, put: put, dresser: dresser, bake: bake, trolley: trolley, rideBed: rideBed, wardBed: wardBed, rng: rng, st: st };
+  return { load: load, has: has, size: size, geo: geo, mat: mat, put: put, dresser: dresser, bake: bake, glow: glow, trolley: trolley, rideBed: rideBed, wardBed: wardBed, rng: rng, st: st };
 })();
 
 /* ===== HOLLOW LINE · beasts: the living things that make you jump =====
@@ -2033,7 +2041,7 @@ HL.Dress = (function () {
   }
   // Harrow Green: a village at dusk, a green, an orchard road and a church path, a hill with a fire on it
   function village(K) {
-    if (!P().has('house1')) return; const SD = HL.CASE.SD, END = HL.CASE.END, WARM = 0xd8c4ac, D = P().dresser(K, { tint: WARM, clear: 2.2 });
+    if (!P().has('house1')) return; const SD = HL.CASE.SD, END = HL.CASE.END, WARM = 0xd8c4ac, D = P().dresser(K, { tint: WARM, clear: 2.2, glow: 0xe89a48 });
     D.scatter({ names: ['house1', 'house2', 'house3', 'house4', 'inn', 'house1'], route: 1, s0: 14, s1: SD - 10, side: [17, 34], n: 11, seed: 12, k: [0.9, 1.15], yaw: 90, r: 4.5 });
     D.at('mill', 1, 118, -42, { r: 5 }); D.at('gazebo', 1, 158, -13, {}); D.at('towerMill', 1, 40, 46, { r: 5 }); D.at('barn', 1, 62, 24, { yaw: -90, r: 4 }); D.at('coop', 1, 58, 17.5, { yaw: -90 }); D.at('belltower', 1, 176, -30, { r: 3 });
     D.run('railFence', 1, 46, 78, 19.5, { check: false });
@@ -2316,6 +2324,7 @@ HL.World = (function () {
     box(0.22, 0.02, 32, lam(0xcfc8b4), -2.25, 0.905, -16, g);
     // the halt building: a timbered house with a lean-to, if the models arrived; a box with a lid if not
     const built = HL.Props && HL.Props.has('stable') ? HL.Props.put('stable', -13.3, 0.5, -14, Math.PI / 2, 1, g, 0x8e9eb6) : null;
+    if (built) HL.Props.glow('stable', -13.3, 0.5, -14, Math.PI / 2, 1, g, 0x8a7436);
     if (!built) { box(5, 3.5, 14, wall, -11.1, 2.65, -14, g);
     const rf = mesh(new T3.CylinderGeometry(0.02, 4.1, 1.7, 4, 1).rotateY(Math.PI / 4), roof, -11.1, 5.25, -14, g); rf.scale.set(1, 1, 2.45); }
     const cn = box(5.4, 0.14, 14.6, roof, -6.1, 3.95, -14, g); cn.rotation.z = -0.06;
@@ -2532,12 +2541,13 @@ HL.World = (function () {
   function shade(W) {
     W.scene.traverse((m) => { if (!m.isMesh || !m.material || !m.material.isMeshLambertMaterial || m.material.transparent) return; m.receiveShadow = true; if (m.userData.noCast) { m.castShadow = false; return; } if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if (m.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) < 45) m.castShadow = m.castShadow || !m.userData.prop || true; });
     if (W.ride) W.ride.traverse((m) => { m.castShadow = false; });
-    const L = W.sun; if (!L) return; L.castShadow = true; L.shadow.mapSize.set(2048, 2048); const c = L.shadow.camera; c.left = -46; c.right = 46; c.top = 46; c.bottom = -46; c.near = 1; c.far = 240; c.updateProjectionMatrix(); L.shadow.bias = -0.0006; L.shadow.normalBias = 0.07;
-    W.sunDir = L.position.clone().normalize(); W.scene.add(L.target); const zx = W.sunDir, xx = new T3.Vector3(0, 1, 0).cross(zx).normalize(); W.sunX = xx; W.sunY = zx.clone().cross(xx).normalize();
+    W.suns = [W.sun, W.sun2].filter(Boolean).map((L) => { L.castShadow = true; L.shadow.mapSize.set(2048, 2048); const c = L.shadow.camera; c.left = -46; c.right = 46; c.top = 46; c.bottom = -46; c.near = 1; c.far = 240; c.updateProjectionMatrix(); L.shadow.bias = -0.0006; L.shadow.normalBias = 0.07;
+      const d = L.position.clone().normalize(), X = new T3.Vector3(0, 1, 0).cross(d).normalize(); W.scene.add(L.target); return { L: L, d: d, X: X, Y: d.clone().cross(X).normalize() }; });
   }
   // the shadow box rides ahead of the camera, moved a whole texel at a time along the light's own axes so still shadows do not crawl
-  function follow(W, cam) {
-    const L = W.sun, d = W.sunDir, q = 92 / 2048, X = W.sunX, Y = W.sunY, p = [cam.eye[0] + cam.f[0] * 26, cam.eye[1] - 1.7, cam.eye[2] + cam.f[2] * 26];
+  function follow(W, cam) { (W.suns || []).forEach((S) => follow1(S, cam)); }
+  function follow1(S, cam) {
+    const L = S.L, d = S.d, q = 92 / 2048, X = S.X, Y = S.Y, p = [cam.eye[0] + cam.f[0] * 26, cam.eye[1] - 1.7, cam.eye[2] + cam.f[2] * 26];
     const a = p[0] * X.x + p[1] * X.y + p[2] * X.z, b = p[0] * Y.x + p[1] * Y.y + p[2] * Y.z, da = Math.round(a / q) * q - a, db = Math.round(b / q) * q - b;
     p[0] += X.x * da + Y.x * db; p[1] += X.y * da + Y.y * db; p[2] += X.z * da + Y.z * db;
     L.target.position.set(p[0], p[1], p[2]); L.target.updateMatrixWorld(); L.position.set(p[0] + d.x * 110, p[1] + d.y * 110, p[2] + d.z * 110);
@@ -2617,7 +2627,7 @@ HL.World = (function () {
     const W = ensure(HL.CASE.id), cam = HL.camAt(route, t);
     camera.position.set(cam.eye[0], cam.eye[1], cam.eye[2]); camera.lookAt(cam.tgt[0], cam.tgt[1], cam.tgt[2]);
     if (W.sun) follow(W, cam);
-    { const L = W.sun || W.spot; if (L) { const on = gov.force != null ? gov.force : !gov.off; if (L.castShadow !== on) { L.castShadow = on; W.scene.traverse((m) => { if (m.material && m.material.isMeshLambertMaterial) m.material.needsUpdate = true; }); } } govern(); }
+    { const Ls = [W.sun, W.sun2, W.spot].filter(Boolean); if (Ls.length) { const on = gov.force != null ? gov.force : !gov.off; let ch = false; Ls.forEach((L) => { const want = on && L.intensity > 0.02; if (L.castShadow !== want) { L.castShadow = want; ch = true; } }); if (ch) W.scene.traverse((m) => { if (m.material && m.material.isMeshLambertMaterial) m.material.needsUpdate = true; }); } govern(); }
     const env = W.frame(t, route, wall, st, cam) || {};
     const fl = st.flash || 0; if (W.flash) { W.flash.position.set(cam.eye[0] + cam.f[0] * 4.5, cam.eye[1] + 1.4, cam.eye[2] + cam.f[2] * 4.5); W.flash.intensity = fl * (W.flashK || 2.2); }
     let best = null, bm = 0;
@@ -3023,7 +3033,10 @@ HL.Art = (function () {
   }
   // Wren Hollow: the tunnel's bulkhead lamps now light the brick and the ballast beneath them
   function wren(K) {
-    const A = make(K), TUN = HL.TUN, rov = A.roving(3, 15, 1.5);
+    const A = make(K), TUN = HL.TUN, LAKE = HL.LAKE, rov = A.roving(4, 15, 1.5);
+    // the lamps that were only bright spots now throw light: on the platform, at the crossing, along the trestle, in the dead engine's firebox
+    [[203.5, -4.4, 3.5, 0xffc27a, 0.8], [229.5, -4.4, 3.5, 0xffc27a, 0.8], [143.5, 4.6, 2.5, 0xffb060, 0.7], [150.5, -4.6, 2.5, 0xffb060, 0.7], [201.6, 5.8, 1.5, 0xff5a22, 0.55], [242, 6.2, 3.3, 0xd8b860, 0.5]].forEach((q) => { const p = at(1, q[0], q[1], q[2]); rov.add(p[0], p[1], p[2], q[3], q[4]); });
+    for (let s = LAKE.a + 6, i = 0; s < LAKE.b - 4; s += 16, i++) { const p = at(2, s, -1.7, 1.5); rov.add(p[0], p[1], p[2], 0xffb060, 0.7, 40 + i); }
     for (let s = TUN.a + 16, i = 0; s < TUN.b - 8; s += 27, i++) { const sd = i % 2 ? 2.55 : -2.55, p = at(1, s, sd * 0.9, 2.7), f = at(1, s, sd * 0.45, 0.07); rov.add(p[0], p[1], p[2], 0xff9a48, 0.85, i); A.pool(0xff9a48, 3.2, f[0], f[1], f[2], 0.2); }
     K.anim.push((wall, t, cam) => rov.update(cam, wall, 0));
   }
@@ -3077,7 +3090,7 @@ HL.World.register(2, function (K) {
   const fog = new T3.Fog(0x33283a, 6, 100); K.scene.fog = fog;
   const hemi = new T3.HemisphereLight(0x9a86b8, 0x1a1712, 0.5); K.scene.add(hemi);
   const sun = new T3.DirectionalLight(0xff9a5a, 0.95); sun.position.set(-0.8, 0.36, -0.3); K.scene.add(sun); W.sun = sun;
-  const moon = new T3.DirectionalLight(0x8fa8d8, 0.1); moon.position.set(0.5, 0.7, 0.4); K.scene.add(moon);
+  const moon = new T3.DirectionalLight(0x8fa8d8, 0.1); moon.position.set(0.5, 0.7, 0.4); K.scene.add(moon); W.sun2 = moon;   // once the sun is down the moon is what throws the shadows
   W.flash = new T3.PointLight(0xdfeaff, 0, 46, 1.2); K.scene.add(W.flash);
   const sk = A.sky([[-0.1, 0x4a1e1a], [0.0, 0xd0662c], [0.1, 0x9a4250], [0.3, 0x3a2a5c], [1, 0x0c0e26]], 240, 0xd8d0e8);
   const rov = A.roving(3, 15, 1.5), flames = [];
@@ -3122,7 +3135,9 @@ HL.World.register(2, function (K) {
   }
   const fronts = [front(31, '#d6ccb2', '#3d5a44', 3), front(32, '#d9b9a8', '#5a2e2a', 1), front(33, '#c9c7b4', '#2e4460', 2), front(34, '#d8cfa2', '#4a3a2a', 0), front(35, '#cdbfae', '#33503a', 3)];
   // a timber-framed house on a plot, its front to the lane: true if the model could be had, and then nothing is painted
-  const lot = (name, route, s, sd, dist, k) => { const Pp = HL.Props; if (!Pp.has(name)) return false; const sz = Pp.size(name), g = G(route, s, sd * (dist + sz[2] * k / 2)); Pp.put(name, 0, 0, 0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, k, g, 0xd8c4ac); return true; };
+  const lot = (name, route, s, sd, dist, k) => { const Pp = HL.Props; if (!Pp.has(name)) return false; const sz = Pp.size(name), g = G(route, s, sd * (dist + sz[2] * k / 2)), yw = sd > 0 ? -Math.PI / 2 : Math.PI / 2; Pp.put(name, 0, 0, 0, yw, k, g, 0xd8c4ac);
+    // someone is at home in most of them: the glass is lit, and the light falls out across the lane
+    if (name === 'inn' || Math.round(s) % 3) { Pp.glow(name, 0, 0, 0, yw, k, g, name === 'inn' ? 0xffc070 : [0xffb45a, 0xf2a048, 0xffc878][Math.round(s) % 3]); const p = at(route, s, sd * (dist - 0.9), 2.3); rov.add(p[0], p[1], p[2], 0xffa850, name === 'inn' ? 1.0 : 0.75); } return true; };
   [[88, -1, 4.0, 0], [104.5, -1, 4.0, 1], [138, -1, 4.0, 2], [84, 1, 4.6, 3], [122, 1, 4.4, 4], [139, 1, 4.6, 1]].forEach((q, i) => { if (!lot(['house2', 'house1', 'house2', 'house1', 'house2', 'house1'][i], 1, q[0], q[1], q[2], [1.05, 1.2, 1.15, 1.25, 1.0, 1.15][i])) house(1, q[0], q[1], q[2], 7, 5.5, 4.1, fronts[q[3]], i % 2 ? tx.slate : tx.thatch); const p = at(1, q[0], q[1] * 2.2, 0); if (q[3] !== 3) A.pool(0xffb060, 2.6, p[0], 0.06, p[2], 0.22); });
   // the pub
   { const pubM = A.litMat(384, 160, (g, w, h) => { const q = rng(41); g.fillStyle = '#c9c0a6'; g.fillRect(0, 0, w, h); P.speck(g, w, h, ['rgba(0,0,0,.06)', 'rgba(255,255,255,.05)'], 1500, q, 1, 3); P.drips(g, w, h, q, 22, '40,34,22', 0.2); g.fillStyle = '#1f3a2c'; g.fillRect(0, 8, w, 30); P.text(g, 'THE GREEN MAN', w / 2, 23, 21, '#e0c878'); P.text(g, 'ALES · CIDER · STABLING', w / 2, 46, 9, '#3a2f24', 'normal'); [[24, 66], [104, 66], [240, 66], [320, 66]].forEach((r) => P.window(g, r[0], r[1], 48, 50, ['#ffd98a', '#d87a30'], '#2a3a2e', 3, 3)); g.fillStyle = '#1a1512'; g.fillRect(170, 56, 46, 104); g.save(); g.translate(174, 60); P.planks(g, 38, 100, q, 9, ['#2f4a38', '#2a4232'], 'rgba(0,0,0,.6)'); g.restore(); g.fillStyle = '#141414'; g.fillRect(290, 120, 26, 34); P.text(g, 'MAY EVE', 303, 130, 6, '#eee', 'normal'); P.text(g, 'ALL', 303, 139, 6, '#eee', 'normal'); P.text(g, 'WELCOME', 303, 148, 5, '#eee', 'normal'); },
@@ -3293,7 +3308,7 @@ HL.World.register(2, function (K) {
     const r = route < 1 ? 1 : route, night = smooth((t - 25) / 125), dk = st.dark || 0;
     sk.follow(cam); sk.sky.material.color.setScalar(lerp(1, 0.2, night)); sk.stars.material.opacity = night;
     fog.color.setRGB(lerp(0.2, 0.045, night), lerp(0.155, 0.055, night), lerp(0.225, 0.1, night)); fog.far = lerp(100, 82, night);
-    hemi.intensity = lerp(0.62, 0.36, night); sun.intensity = lerp(0.5, 0, smooth((t - 10) / 90)); moon.intensity = lerp(0.1, 0.5, night);
+    hemi.intensity = lerp(0.62, 0.36, night); sun.intensity = lerp(0.5, 0, smooth((t - 10) / 90)); moon.intensity = lerp(0.1, 0.62, night);
     cart.follow(r, cam.s, wall, Math.max(dk, 0.75 * (st.omen || 0) * (0.6 + 0.4 * Math.sin(wall * 37)))); rov.update(cam, wall, dk);
     return { tun: 0, lake: 0 };
   };
