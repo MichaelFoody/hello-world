@@ -1,0 +1,4 @@
+Character models, outfits, hair and animations in this folder are by Quaternius (https://quaternius.com):
+Universal Base Characters, Modular Character Outfits - Fantasy, Universal Animation Library 1 and 2 (standard versions).
+Licence: CC0 1.0 Universal, Public Domain Dedication. https://creativecommons.org/publicdomain/zero/1.0/
+They were resized and trimmed for this game.
