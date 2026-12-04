@@ -1426,7 +1426,29 @@ HL.G3 = (function () {
       if (k === 'toque') add(loft([hr(0.075, 0.004), hr(0.03, 0.012), R(top + 0.03, 0.084 * s, 0.09 * s, 0.09 * s, null, [9, 0.03], hz), R(top + 0.1, 0.125 * s, 0.125 * s, 0.125 * s, null, [9, 0.06], hz), R(top + 0.155, 0.1 * s, 0.1 * s, 0.1 * s, null, [9, 0.05], hz), R(top + 0.165, 0.03, 0.03, 0.03, null, null, hz)], 18, { top: 1 }), onHead, P.hat);
       if (k === 'surgeon') add(loft([hr(0.078, 0.004), hr(0.06, 0.006), hr(0.035, 0.008), hr(0.008, 0.008), R(top + 0.006, 0.02, 0.02, 0.02, null, null, hz)], 16, { top: 1 }), onHead, P.hat);
       if (k === 'band') add(loft([hr(0.105, 0.004), hr(0.06, 0.006)], 18, { sub: 0 }), onHead, P.hat);
+      if (k === 'brim' || k === 'bowler' || k === 'net' || k === 'cone') {
+        if (k === 'cone') add(loft([hr(0.07, 0.004), hr(0.04, 0.008), R(top + 0.1, 0.045, 0.05, 0.05, null, null, hz - 0.01), R(top + 0.25, 0.008, 0.008, 0.008, null, null, hz - 0.05)], 14, { top: 1 }), onHead, P.hat);
+        else add(loft([hr(0.068, 0.005), hr(0.03, 0.012), hr(0.006, 0.01), R(top + 0.012, 0.03, 0.03, 0.03, null, null, hz)], 16, { top: 1 }), onHead, P.hat);
+        const br = k === 'bowler' ? 0.128 : k === 'cone' ? 0.15 : 0.2, g = new T3.CylinderGeometry(br * s, (br + 0.008) * s, 0.008, 20); at(g, 0, top - 0.064, hz, 0.05, 0, 0); add(g, onHead, P.hat);
+        if (k === 'net') add(loft([R(top - 0.34, 0.125, 0.115, 0.12, null, [7, 0.05], hz), R(top - 0.2, 0.15, 0.15, 0.15, null, [7, 0.03], hz), R(top - 0.066, 0.185 * s, 0.185 * s, 0.185 * s, null, null, hz)], 16), (x, y) => { const t = clamp((top - 0.2 - y) / 0.13, 0, 1) * 0.5; return [['Head', 1 - t], ['spine_03', t]]; }, P.hat);
+      }
+      if (k === 'helmet') { add(loft([hr(0.075, 0.006), hr(0.04, 0.012), hr(0.008, 0.012), R(top + 0.012, 0.02, 0.02, 0.02, null, null, hz)], 16, { top: 1 }), onHead, P.hat); add(tint(at(new T3.BoxGeometry(0.04, 0.04, 0.03), 0, top - 0.045, hz + 0.1 * s + 0.03), [3.4, 2.7, 1.4]), onHead, P.prop); }
+      if (k === 'hood') add(loft([R(F.neckY - 0.03, 0.2, 0.13, 0.16, null, [5, 0.04], hz - 0.01), R(top - 0.2, 0.115, 0.1 * s, 0.13 * s, null, null, hz), hr(0.1, 0.024), hr(0.05, 0.026), hr(0.015, 0.022), R(top + 0.02, 0.02, 0.02, 0.05, null, null, hz - 0.03)], 16, { top: 1, a0: 0.62, a1: TAU - 0.62 }), (x, y) => { const t = clamp((top - 0.19 - y) / 0.1, 0, 1) * 0.7; return [['Head', 1 - t], ['spine_03', t]]; }, P.hat);
+      if (k === 'crown') add(loft([hr(0.08, 0.006), R(top - 0.072, lm.hw + 0.03, 0.1 * s + 0.026, 0.106 * s + 0.026, null, [9, 0.1], hz), R(top - 0.056, lm.hw + 0.03, 0.1 * s + 0.026, 0.106 * s + 0.026, null, [9, 0.1, 1], hz), hr(0.048, 0.004)], 18, { sub: 0 }), onHead, P.hat);
     }
+    if (d.head) {
+      // a mask that takes the whole head: hare, fox, owl, stag or leaves
+      const k = d.head.k, m = 0.022, sn = k === 'hare' || k === 'fox', fz = hz + 0.1 * s + m + 0.014, part = (g) => add(g, onHead, P.hat), ear = (g, x, z, rz, rx) => { [1, -1].forEach((sd) => { const e = g.clone(); at(e, sd * x, top - 0.012, z, rx || 0, 0, -sd * rz); part(e); }); };
+      part(loft([R(lm.chin - 0.04, 0.07 * s, 0.085 * s, 0.08 * s, null, null, hz), R(lm.seam, lm.hw + 0.032, (sn ? 0.135 : 0.125) * s, 0.12 * s, null, k === 'leaf' ? [9, 0.12] : null, hz), hr(0.1, m + 0.01), hr(0.05, m + 0.006), hr(0.015, m), hr(0.0, 0.01)], 18, { top: 1, bot: 1 }));
+      [1, -1].forEach((sd) => { const g = new T3.CircleGeometry(1, 12); g.scale(0.018, 0.022, 1); g.translate(sd * 0.036 * s, lm.eye, fz); add(g, onHead, P.face); });
+      if (sn) part(at(new T3.CylinderGeometry(0.014, 0.05, 0.1, 8), 0, lm.nose - 0.012, hz + 0.12 * s + 0.05, PI / 2, 0, 0));
+      if (k === 'hare') ear(loft([R(0, 0.03, 0.012), R(0.13, 0.036, 0.014), R(0.26, 0.022, 0.01), R(0.31, 0.004, 0.004)], 8, { top: 1 }), 0.042, hz - 0.02, 0.2);
+      if (k === 'fox') ear(loft([R(0, 0.038, 0.018), R(0.1, 0.004, 0.004)], 8, { top: 1, sub: 0 }), 0.058, hz - 0.01, 0.3);
+      if (k === 'owl') ear(loft([R(0, 0.022, 0.012), R(0.07, 0.003, 0.003)], 6, { top: 1, sub: 0 }), 0.062, hz, 0.6);
+      if (k === 'stag') [1, -1].forEach((sd) => { const beam = new T3.CylinderGeometry(0.01, 0.02, 0.46, 5); beam.translate(0, 0.23, 0); at(beam, sd * 0.05, top - 0.01, hz - 0.01, -0.25, 0, -sd * 0.6); part(beam);
+        [0.42, 0.72, 1].forEach((f) => { const tn = new T3.CylinderGeometry(0.006, 0.012, 0.17, 4); tn.translate(0, 0.085, 0); const p = new T3.Vector3(0, 0.46 * f, 0).applyEuler(new T3.Euler(-0.25, 0, -sd * 0.6)); at(tn, sd * 0.05 + p.x, top - 0.01 + p.y, hz - 0.01 + p.z, 0.5, 0, sd * 0.15); part(tn); }); });
+    }
+    if (d.boat) add(tint(at(new T3.BoxGeometry(0.8, 0.24, 2.7, 1, 1, 4), 0, 0.0, 0.25), [0.16, 0.15, 0.14]), () => [['root', 1]], P.prop);
     if (d.mask) add(loft([R(lm.chin - 0.006, 0.062 * s, 0.104 * s, 0.05, null, null, hz), R(lm.seam, 0.074 * s, 0.124 * s, 0.05, null, null, hz), R(lm.nose + 0.004, 0.076 * s, 0.132 * s, 0.05, null, null, hz), R(lm.nose + 0.016, 0.074 * s, 0.118 * s, 0.05, null, null, hz)], 12, { a0: -1.05, a1: 1.05 }), (x, y) => { const t = clamp((lm.seam + 0.004 - y) / 0.03, 0, 1) * 0.6; return [['Head', 1 - t], ['jaw', t]]; }, P.face);
     if (d.goggles) { [1, -1].forEach((sd) => { const g = new T3.CylinderGeometry(0.027, 0.03, 0.03, 12); at(g, sd * 0.034 * s, lm.eye, hz + 0.1 * s + 0.004, PI / 2, 0, 0); add(g, onHead, P.face); }); add(loft([R(lm.eye - 0.012, lm.hw + 0.008, 0.102 * s, 0.11 * s, null, null, hz), R(lm.eye + 0.012, lm.hw + 0.008, 0.102 * s, 0.11 * s, null, null, hz)], 18, { sub: 0 }), onHead, P.face); }
     if (d.props) Object.keys(d.props).forEach((sd) => { const sx = sd === 'R' ? '_r' : '_l', h = F.wp('hand' + sx), m = F.wp('middle_01' + sx), px = lerp(h.x, m.x, 0.65), py = h.y - 0.03, pz = lerp(h.z, m.z, 0.65); PROPS[d.props[sd]]().forEach((g) => { if (sd === 'L') mirror(g); g.translate(px, py, pz); add(g, () => [['hand' + sx, 1]], P.prop); }); });
@@ -1441,11 +1463,21 @@ HL.G3 = (function () {
     keys: () => [tint(at(new T3.TorusGeometry(0.045, 0.008, 5, 10), 0, 0, -0.08, 0, PI / 2, 0), [0.85, 0.78, 0.5]), tint(at(new T3.BoxGeometry(0.004, 0.014, 0.1), 0, 0.01, -0.17), [0.85, 0.78, 0.5]), tint(at(new T3.BoxGeometry(0.004, 0.014, 0.08), 0, -0.02, -0.16), [0.85, 0.78, 0.5])],
     clip: () => [tint(at(new T3.BoxGeometry(0.3, 0.22, 0.012), -0.1, -0.12, 0.05, 0, 0, 0), [0.42, 0.32, 0.2]), tint(at(new T3.BoxGeometry(0.25, 0.18, 0.006), -0.1, -0.12, 0.06), WHITE)],
     paper: () => [tint(at(new T3.BoxGeometry(0.006, 0.5, 0.4), -0.03, -0.24, 0.1), [0.8, 0.79, 0.72])],
-    pen: () => [tint(at(new T3.BoxGeometry(0.008, 0.008, 0.13), 0, 0, 0.07), IRON)]
+    pen: () => [tint(at(new T3.BoxGeometry(0.008, 0.008, 0.13), 0, 0, 0.07), IRON)],
+    staff: () => [tint(at(new T3.CylinderGeometry(0.014, 0.017, 1.8, 6), 0, 0, 0.35, PI / 2, 0, 0), [0.42, 0.34, 0.24]), tint(at(new T3.TorusGeometry(0.07, 0.013, 5, 10, PI), 0.07, 0, 1.25, PI / 2, 0, 0), [0.42, 0.34, 0.24])],
+    pole: () => [tint(at(new T3.CylinderGeometry(0.018, 0.022, 3.0, 6), 0, 0, 0.5, PI / 2, 0, 0), [0.3, 0.27, 0.22])],
+    pick: () => [tint(at(new T3.CylinderGeometry(0.016, 0.016, 0.95, 6), 0, 0, 0.3, PI / 2, 0, 0), [0.42, 0.33, 0.22]), tint(at(new T3.BoxGeometry(0.52, 0.035, 0.04), 0, 0, 0.77), IRON)],
+    hammer: () => [tint(at(new T3.CylinderGeometry(0.016, 0.016, 0.95, 6), 0, 0, 0.3, PI / 2, 0, 0), [0.42, 0.33, 0.22]), tint(at(new T3.BoxGeometry(0.2, 0.07, 0.07), 0, 0, 0.77), IRON)],
+    fiddle: () => [tint(at(new T3.BoxGeometry(0.3, 0.045, 0.17), -0.08, 0.03, 0.02), [0.5, 0.3, 0.16]), tint(at(new T3.BoxGeometry(0.24, 0.022, 0.03), 0.18, 0.03, 0.02), [0.2, 0.14, 0.1])],
+    bowstick: () => [tint(at(new T3.BoxGeometry(0.008, 0.008, 0.6), 0, 0, 0.26), [0.75, 0.7, 0.6])],
+    pipe: () => [tint(at(new T3.CylinderGeometry(0.008, 0.011, 0.36, 6), 0, 0, 0.16, PI / 2, 0, 0), [0.6, 0.5, 0.32])],
+    bowl: () => [tint(at(new T3.CylinderGeometry(0.13, 0.07, 0.08, 12), -0.04, 0.05, 0.02), [0.5, 0.36, 0.22])],
+    bucket: () => [tint(at(new T3.CylinderGeometry(0.11, 0.09, 0.2, 10), -0.17, 0, 0, 0, 0, PI / 2), [0.34, 0.32, 0.3])],
+    flag: () => [tint(at(new T3.CylinderGeometry(0.008, 0.008, 0.6, 5), 0, 0, 0.24, PI / 2, 0, 0), [0.42, 0.33, 0.22]), tint(at(new T3.BoxGeometry(0.26, 0.006, 0.2), -0.14, 0, 0.44), [0.75, 0.12, 0.1])]
   };
   // everything a figure wears and carries, as one piece of geometry on the shared skeleton
   function kit(F, d) {
-    const bare = d.bare || {}, key = JSON.stringify([F.k, d.sheet ? 1 : 0, bare, d.hair, d.beard, d.skirt, d.apron, d.cape && (d.cape.hem || 1), d.hat && (d.hat.k || d.hat), d.mask ? 1 : 0, d.goggles ? 1 : 0, d.props]); if (st.geo[key]) return st.geo[key];
+    const bare = d.bare || {}, key = JSON.stringify([F.k, d.sheet ? 1 : 0, bare, d.hair, d.beard, d.skirt, d.apron, d.cape && (d.cape.hem || 1), d.hat && (d.hat.k || d.hat), d.mask ? 1 : 0, d.goggles ? 1 : 0, d.props, d.head && d.head.k, d.boat ? 1 : 0]); if (st.geo[key]) return st.geo[key];
     const L = [];
     if (!d.sheet) {
       if (bare.all) L.push([F.body, P.skin]); else {
@@ -1454,7 +1486,7 @@ HL.G3 = (function () {
         const hem = d.skirt && !d.skirt.open ? (d.skirt.hem == null ? 0.45 : d.skirt.hem) + 0.05 : 9, cut = (c) => (hem > 5 ? c : sub(c, Uint8Array.from({ length: c.n }, (_, i) => (c.pos[i * 3 + 1] < hem ? 1 : 0))));
         if (bare.legs) L.push([cut(F.bLegs), P.skin]); else { L.push([cut(F.out.legs), P.legs]); if (bare.feet) L.push([cut(F.bShin), P.skin]); else L.push([cut(F.out.feet), P.feet]); }
       }
-      L.push([F.eyes, P.eye], [F.brows, P.hair]); if (d.hair) { let hc = hairOf(F, d.hair); const hk = d.hat && (d.hat.k || d.hat), brim = { veil: 0.062, peak: 0.062, flat: 0.058, pill: 0.062, toque: 0.066, surgeon: 0.07 }[hk]; if (brim) hc = sub(hc, Uint8Array.from({ length: hc.n }, (_, i) => (hc.pos[i * 3 + 1] < F.lm.top - brim ? 1 : 0))); L.push([hc, P.hair]); } if (d.beard) L.push([hairOf(F, 'beard'), P.hair]);
+      L.push([F.eyes, P.eye]); if (!d.head) L.push([F.brows, P.hair]); if (d.hair && !d.head) { let hc = hairOf(F, d.hair); const hk = d.hat && (d.hat.k || d.hat), brim = { veil: 0.062, peak: 0.062, flat: 0.058, pill: 0.062, toque: 0.066, surgeon: 0.07, brim: 0.06, bowler: 0.06, net: 0.06, cone: 0.06, helmet: 0.064, hood: 0.07 }[hk]; if (brim) hc = sub(hc, Uint8Array.from({ length: hc.n }, (_, i) => (hc.pos[i * 3 + 1] < F.lm.top - brim ? 1 : 0))); L.push([hc, P.hair]); } if (d.beard) L.push([hairOf(F, 'beard'), P.hair]);
     }
     pieces(F, d).forEach((q) => L.push(q));
     return (st.geo[key] = merge(L));
@@ -1477,7 +1509,7 @@ HL.G3 = (function () {
     if (pat) { set(P.top, top[0], d.stripe, 1, 1); set(P.arms, arms[0], F.k === 'f' ? (d.glove || skin) : arms[1], 1, 0); set(P.legs, legs, d.stripe, 1, 1); }
     else { set(P.top, top[0], top[1], 1); set(P.arms, arms[0], F.k === 'f' ? (d.glove || skin) : arms[1], 1); set(P.legs, legs, legs, 1); }
     set(P.feet, feet, feet, 1); const pc = (v, dflt) => (v && v.col) || dflt;
-    set(P.skirt, d.sheet ? pc(d.sheet, [0.86, 0.87, 0.82]) : pc(d.skirt, top[0]), null, 0); set(P.apron, pc(d.apron, WHITE), null, 0); set(P.cape, pc(d.cape, [0.5, 0.18, 0.18]), null, 0); set(P.hat, pc(d.hat, WHITE), null, 0); set(P.face, d.sheet ? [0.02, 0.02, 0.02] : d.goggles ? [0.08, 0.08, 0.09] : pc(d.mask, [0.8, 0.85, 0.8]), null, 0, d.sheet ? 8 : 0); set(P.prop, [1, 1, 1], null, 0);
+    set(P.skirt, d.sheet ? pc(d.sheet, [0.86, 0.87, 0.82]) : pc(d.skirt, top[0]), null, 0); set(P.apron, pc(d.apron, WHITE), null, 0); set(P.cape, pc(d.cape, [0.5, 0.18, 0.18]), null, 0); set(P.hat, d.head ? d.head.col : pc(d.hat, WHITE), null, 0); set(P.face, d.sheet || d.head ? [0.02, 0.02, 0.02] : d.goggles ? [0.08, 0.08, 0.09] : pc(d.mask, [0.8, 0.85, 0.8]), null, 0, d.sheet || d.head ? 8 : 0); set(P.prop, [1, 1, 1], null, 0);
     if (d.band) { U.uBand.value.set(d.band.y0, d.band.y1, d.band.x == null ? 9 : d.band.x, 1); U.uBandCol.value.setRGB(d.band.col[0], d.band.col[1], d.band.col[2]); }
     const mk = (fs, o) => new T3.ShaderMaterial(Object.assign({ uniforms: U, vertexShader: VS, fragmentShader: fs, skinning: true, transparent: true, depthWrite: false, side: T3.DoubleSide }, o));
     return { U: U, col: mk(FS, { depthFunc: T3.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), occ: mk(FSO, { depthFunc: T3.GreaterDepth }), pre: new T3.ShaderMaterial({ uniforms: { uHide: U.uHide }, defines: { LITE: 1 }, vertexShader: VS, fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }', skinning: true, colorWrite: false, side: T3.DoubleSide }) };
@@ -1502,6 +1534,7 @@ HL.G3 = (function () {
     deadpan: { clip: 'Idle_Loop', face: { brow: -0.3, eye: 0.85 } },
     talk: { clip: 'Idle_Talking_Loop', face: { browUp: 0.4 }, talk: 1 },
     boo: { clip: 'Jump_Loop', face: { browUp: 1, eye: 1.3, jaw: 1 }, lift: 0.12 },
+    claw: { clip: 'Zombie_Scratch', face: { brow: -1, eye: 1.1, jaw: 1 } },
     lampup: { clip: 'Idle_Torch_Loop', face: { brow: -0.7, eye: 0.9 } },
     dance: { clip: 'Dance_Loop', face: { browUp: 0.8, jaw: 0.25 } },
     cower: { clip: 'Idle_Shield_Loop', face: { brow: 1, eye: 0.8, jaw: 0.6 }, look: 0.2 }
@@ -1515,7 +1548,7 @@ HL.G3 = (function () {
     const F = st.form[d.form || 'm'], lm = F.lm, root = new T3.Group(), inner = new T3.Group(), arm = F.tmpl.clone(true), B = {}; root.add(inner); inner.add(arm); arm.traverse((o) => { B[o.name] = o; });
     if (!IDENT.m) { IDENT.m = new T3.Matrix4(); qa.a = new T3.Quaternion(); qa.b = new T3.Quaternion(); qa.c = new T3.Quaternion(); qa.v = new T3.Vector3(); qa.w = new T3.Vector3(); qa.e = new T3.Euler(); }
     const sc = (d.h || (F.k === 'f' ? 1.66 : 1.76)) / lm.top / (d.kid ? 0.9 : 1); inner.scale.setScalar(sc);
-    if (d.head) B.Head.scale.setScalar(d.head);
+    if (d.big) B.Head.scale.setScalar(d.big); if (d.flip) inner.rotation.z = PI;
     if (d.kid) { ['thigh_l', 'thigh_r'].forEach((n) => { B[n].scale.set(0.9, 0.72, 0.9); }); ['clavicle_l', 'clavicle_r'].forEach((n) => { B[n].scale.set(1, 0.7, 1); }); ['upperarm_l', 'upperarm_r'].forEach((n) => { B[n].scale.set(0.9, 0.8, 0.9); }); B.spine_01.scale.set(0.88, 0.9, 0.84); }
     if (d.girth) { const g = d.girth; B.pelvis.scale.set(g, 1, g); ['thigh_l', 'thigh_r', 'neck_01'].forEach((n) => { B[n].scale.set(B[n].scale.x / g, B[n].scale.y, B[n].scale.z / g); }); ['clavicle_l', 'clavicle_r'].forEach((n) => { B[n].scale.set(B[n].scale.x / g, B[n].scale.y / g, B[n].scale.z); }); }
     const skel = new T3.Skeleton(F.order.map((n) => B[n]), F.inv), geo = kit(F, d), M = mats(F, d), U = M.U;
@@ -1556,9 +1589,9 @@ HL.G3 = (function () {
       if (s.face) Object.assign(e, s.face); if (!(s.kind === 'seen' && !s.hostile) && !half) usedL = used;
       layM(s.clip ? { clip: s.clip } : base, base.by === 'rage' && !s.clip ? r * (st.clips[base.clip].duration - 0.01) / (base.rate || 1) : t, clamp(1 - usedL, 0, 1), clamp(1 - used, 0, 1), 'b');
       Object.keys(acts).forEach((k) => { acts[k].setEffectiveWeight(0); }); lay.forEach((p) => { p[0].setEffectiveWeight(p[0].getEffectiveWeight() + p[1]); }); mixer.update(0);
-      lift += (base.lift || 0) * clamp(1 - usedL, 0, 1); Fg.yawOff = (base.yaw || 0) * (1 - turn) + PI * away; fx = { e: e, look: look, bow: bow + (d.bow || 0), shake: shake, hunch: d.hunch || 0, lean: (base.lean || 0) - 0.16 * jolt };
+      lift += (base.lift || 0) * clamp(1 - usedL, 0, 1); Fg.yawOff = (base.yaw || 0) * (1 - turn) + PI * away; fx = { e: e, look: look, bow: bow + (d.bow || 0), shake: shake, hunch: d.hunch || 0, lean: (base.lean || 0) - 0.16 * jolt + (base.sway ? base.sway[0] * sin(t * base.sway[1]) : 0) };
       U.uTintK.value = 0.45 * r; U.uRim.value.setRGB(lerp(0.42, 1.0, r), lerp(0.62, 0.32, r), lerp(1.0, 0.22, r)); U.uAppear.value = s.a; U.uTime.value = s.wall; U.uFeet.value = s.feet + (d.fade == null ? 0.04 : d.fade); U.uFade.value = 0.5 * sc; U.uHide.value = hide; U.uPlain.value = s.plain ? 1 : 0; U.uAlpha.value = s.plain ? 1 : 0.95; U.uGain.value = s.gain || 0.7;
-      return { back: back, lift: lift * sc };
+      return { back: back, lift: lift * sc, turn: Math.max(turn, away) };
     };
     // after the figure has been placed: the small things laid over the motion (a bow, a look, a face)
     const turnW = (bone, qw) => { const pq = bone.parent.getWorldQuaternion(qa.a); bone.quaternion.premultiply(qa.b.copy(pq).invert().multiply(qw).multiply(pq)); bone.updateMatrixWorld(true); };
@@ -1590,10 +1623,10 @@ HL.G3 = (function () {
   const DEF = {
     outpatient: { form: 'm', h: 1.72, c: 0.85, seated: 1, base: { clip: 'Driving_Loop', lift: -0.03 }, rx: 'deadpan', top: { hi: BROWN, lo: [0.2, 0.16, 0.12] }, legs: [0.28, 0.25, 0.22], feet: [0.14, 0.1, 0.08], hat: { k: 'flat', col: [0.34, 0.29, 0.23] }, hair: 'buzz', hairCol: GREYH, beard: 1, props: { R: 'paper' } },
     sister: Object.assign({}, NURSE, { c: 1.0, base: { clip: 'Interact', yaw: 1.0, rate: 0.7 }, rx: 'stern', props: { R: 'pen' } }),
-    hider: { form: 'f', kid: 1, h: 1.14, head: 1.62, c: 0.5, base: { clip: 'Crouch_Idle_Loop', face: { eye: 0.9 } }, rx: 'shy', top: [0.72, 0.74, 0.7], arms: [0.72, 0.74, 0.7], skirt: { hem: 0.55, flare: 0.05, col: [0.72, 0.74, 0.7] }, bare: { legs: 1 }, hair: 'crop', hairCol: MIDH },
+    hider: { form: 'f', kid: 1, h: 1.14, big: 1.62, c: 0.5, base: { clip: 'Crouch_Idle_Loop', face: { eye: 0.9 } }, rx: 'shy', top: [0.72, 0.74, 0.7], arms: [0.72, 0.74, 0.7], skirt: { hem: 0.55, flare: 0.05, col: [0.72, 0.74, 0.7] }, bare: { legs: 1 }, hair: 'crop', hairCol: MIDH },
     liftman: { form: 'm', h: 1.74, c: 1.0, base: { clip: 'Interact', rate: 0.6 }, rx: 'bow', top: { hi: [0.48, 0.2, 0.2], lo: [0.16, 0.12, 0.1] }, legs: [0.22, 0.12, 0.12], hat: { k: 'pill', col: [0.48, 0.2, 0.2] }, hair: 'parted', hairCol: DARKH, beard: 1 },
     laundress: { form: 'f', sheet: { col: [0.86, 0.87, 0.82] }, h: 1.7, c: 1.05, base: { clip: 'Zombie_Idle_Loop', rate: 0.8 }, rx: 'boo', flinch: 'Hit_Head' },
-    hider2: { form: 'f', kid: 1, h: 1.14, head: 1.62, c: 0.72, seated: 1, base: { clip: 'Sitting_Idle_Loop', lift: 0.22 }, rx: 'wave', top: [0.72, 0.74, 0.7], arms: [0.72, 0.74, 0.7], skirt: { hem: 0.55, flare: 0.05, col: [0.72, 0.74, 0.7] }, bare: { legs: 1 }, hair: 'crop', hairCol: MIDH, fade: -0.2 },
+    hider2: { form: 'f', kid: 1, h: 1.14, big: 1.62, c: 0.72, seated: 1, base: { clip: 'Sitting_Idle_Loop', lift: 0.22 }, rx: 'wave', top: [0.72, 0.74, 0.7], arms: [0.72, 0.74, 0.7], skirt: { hem: 0.55, flare: 0.05, col: [0.72, 0.74, 0.7] }, bare: { legs: 1 }, hair: 'crop', hairCol: MIDH, fade: -0.2 },
     attendant: Object.assign({}, DOCTOR, { c: 1.0, base: { clip: 'Idle_Lantern_Loop' }, rx: 'deadpan', hair: null, apron: { col: [0.52, 0.54, 0.52], hem: 0.42 }, props: { R: 'clip' } }),
     students: { c: 0.6, multi: () => [-0.85, -0.42, 0, 0.42, 0.85].map((x, i) => ({ x: x, y: (i % 2) * 0.22, z: -(i % 2) * 0.35, d: Object.assign({}, DOCTOR, { skirt: null, seated: 1, form: i === 1 || i === 3 ? 'f' : 'm', h: (i === 1 || i === 3 ? 1.62 : 1.7) + 0.02 * i, base: { clip: i % 2 ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop', t0: i * 0.7, talk: i % 2 }, hair: ['parted', 'buns', 'buzz', 'long', 'parted'][i], hairCol: [MIDH, [0.5, 0.4, 0.26], DARKH, [0.42, 0.3, 0.2], [0.26, 0.22, 0.2]][i], rxs: ['wave', 'talk', 'yes', 'shy', 'wave'], fade: -0.3 }) })) },
     patient: Object.assign({}, PATIENT, { c: 0.36, seated: 1, base: { clip: 'Sitting_Talking_Loop', lift: -0.5, talk: 1 }, rx: 'plead', hair: null, hat: { k: 'band', col: WHITE }, fade: -0.1 }),
@@ -1603,7 +1636,7 @@ HL.G3 = (function () {
     walker: { form: 'f', h: 1.68, c: 1.05, base: { clip: 'Zombie_Walk_Fwd_Loop', rate: 0.9 }, atk: { clip: 'Zombie_Scratch', hit: 0.5 }, off: 'cower', top: GOWN, arms: GOWN, skirt: { hem: 0.36, flare: 0.04, col: GOWN }, bare: { legs: 1 }, hair: 'long', hairCol: GREYH, skin: [0.74, 0.82, 0.74], hunch: 0.3 },
     washer2: { form: 'f', h: 1.66, c: 1.2, base: { clip: 'Farm_Watering', rate: 0.8 }, atk: { clip: 'OverhandThrow', hit: 0.55, drop: 1 }, off: 'cower', top: GREY, arms: GREY, skirt: { hem: 0.3, flare: 0.07, col: GREY }, apron: { col: WHITE, hem: 0.34 }, legs: [0.5, 0.5, 0.48], hair: 'buns', hairCol: MIDH, props: { R: 'plate' } },
     cook: { form: 'm', h: 1.84, girth: 1.26, c: 1.2, base: { clip: 'Idle_FoldArms_Loop' }, atk: { clip: 'OverhandThrow', hit: 0.55, drop: 1 }, off: 'knock', top: { hi: WHITE, lo: [0.5, 0.5, 0.5] }, apron: { col: WHITE, hem: 0.5 }, legs: [0.36, 0.38, 0.42], hat: { k: 'toque', col: WHITE }, hair: 'buzz', hairCol: MIDH, beard: 1, props: { R: 'plate' } },
-    sulker: { form: 'f', kid: 1, h: 1.1, head: 1.62, c: 0.75, base: { clip: 'Dance_Loop', rate: 1.2, face: { brow: -1 } }, atk: { clip: 'OverhandThrow', hit: 0.55 }, off: 'cower', top: { hi: [0.62, 0.36, 0.36], lo: [0.5, 0.28, 0.28] }, arms: [0.62, 0.36, 0.36], legs: [0.26, 0.28, 0.34], hair: 'crop', hairCol: DARKH },
+    sulker: { form: 'f', kid: 1, h: 1.1, big: 1.62, c: 0.75, base: { clip: 'Dance_Loop', rate: 1.2, face: { brow: -1 } }, atk: { clip: 'OverhandThrow', hit: 0.55 }, off: 'cower', top: { hi: [0.62, 0.36, 0.36], lo: [0.5, 0.28, 0.28] }, arms: [0.62, 0.36, 0.36], legs: [0.26, 0.28, 0.34], hair: 'crop', hairCol: DARKH },
     stoker: { form: 'm', h: 1.76, girth: 1.1, c: 1.1, base: { clip: 'TreeChopping_Loop', rate: 0.7 }, atk: { clip: 'Melee_Hook', hit: 0.5 }, off: 'knock', top: { hi: [0.5, 0.48, 0.44], lo: [0.14, 0.12, 0.1] }, legs: DK, hat: { k: 'flat', col: [0.24, 0.22, 0.2] }, skin: [0.62, 0.59, 0.54], hair: 'buzz', hairCol: DARKH, beard: 1, props: { R: 'shovel' } },
     bather: { form: 'f', h: 1.72, c: 1.0, fade: -0.3, base: { clip: 'Swim_Fwd_Loop', lift: -0.86, rate: 0.6, look: 0.8 }, atk: { clip: 'Zombie_Scratch', hit: 0.5 }, off: 'cower', bare: { all: 1 }, band: { y0: 0.86, y1: 1.4, x: 0.2, col: [0.2, 0.26, 0.36] }, skirt: { hem: 0.78, flare: 0.02, col: [0.2, 0.26, 0.36], fold: 0 }, skin: [0.7, 0.82, 0.88], hair: 'long', hairCol: [0.12, 0.14, 0.16] },
     shroud: { form: 'm', sheet: { col: [0.82, 0.84, 0.78] }, h: 1.75, c: 1.0, base: { clip: 'LayToIdle', by: 'rage' }, atk: { clip: 'Jump_Loop', hit: 0.45 }, off: 'knock' },
@@ -1619,15 +1652,81 @@ HL.G3 = (function () {
   DEF.orderly = Object.assign({}, DOCTOR, { c: 1.0, base: { clip: 'Idle_FoldArms_Loop', look: 1 }, rx: 'no', hair: 'buzz', hairCol: DARKH });
   DEF.twin = Object.assign({}, DEF.hider, { c: 0.62, base: { clip: 'Idle_Loop', look: 1 }, rx: 'wave' });
 
+  /* ---------- who they are: Wren Hollow, the branch line ---------- */
+  const SLATE = [0.3, 0.34, 0.42], COLD = [0.74, 0.8, 0.86], SOOT = [0.14, 0.15, 0.17], WARMC = [0.66, 0.54, 0.36], SHIRT = [0.66, 0.68, 0.66], CORD = [0.34, 0.3, 0.26];
+  const MAN = (o) => Object.assign({ form: 'm', h: 1.78, c: 1.0, top: { hi: SLATE, lo: SOOT }, legs: [0.2, 0.22, 0.27], feet: [0.09, 0.09, 0.1], hair: 'buzz', hairCol: DARKH, rx: 'deadpan' }, o);
+  const WOMAN = (o) => { const col = (o && o.col) || COLD; return Object.assign({ form: 'f', h: 1.66, c: 0.95, top: col, arms: col, skirt: { hem: 0.12, flare: 0.07, col: col }, legs: col, feet: [0.12, 0.12, 0.13], hair: 'long', hairCol: MIDH, rx: 'wave' }, o); };
+  const KID = (o) => { const col = (o && o.col) || [0.74, 0.76, 0.74]; return Object.assign({ form: 'f', kid: 1, h: 1.14, big: 1.62, c: 0.8, top: col, arms: col, skirt: { hem: 0.55, flare: 0.05, col: col }, bare: { legs: 1 }, hair: 'crop', hairCol: MIDH, rx: 'wave' }, o); };
+  const COAT = (col, hem) => ({ hem: hem || 0.5, flare: 0.04, col: col, open: 0.18, fold: 0 });
+  const TORCH = { clip: 'Idle_Loop', upper: 'Idle_Torch_Loop' };
+  const SHADE = { form: 'm', h: 2.05, c: 1.15, top: SOOT, arms: { hi: SOOT, lo: SOOT }, legs: SOOT, feet: SOOT, skin: [0.05, 0.06, 0.08], glove: [0.05, 0.06, 0.08], cape: { col: [0.1, 0.11, 0.14], hem: 0.3 }, hat: { k: 'hood', col: [0.1, 0.11, 0.14] }, base: { clip: 'Zombie_Idle_Loop', rate: 0.6, look: 1 }, rx: 'deadpan' };
+  const RAILMAN = (o) => MAN(Object.assign({ top: { hi: SLATE, lo: SOOT }, skirt: COAT(SLATE), hat: { k: 'peak', col: [0.16, 0.18, 0.24] }, beard: 1 }, o));
+  const LABOURER = (o) => MAN(Object.assign({ top: { hi: SHIRT, lo: CORD }, arms: SHIRT, legs: CORD, hat: { k: 'flat', col: CORD }, beard: 1, girth: 1.08 }, o));
+  Object.assign(DEF, {
+    tutor: RAILMAN({ h: 1.8, base: TORCH, rx: 'lampup', props: { L: 'lamp' }, hat: { k: 'flat', col: [0.2, 0.2, 0.24] } }),
+    onlook: MAN({ base: { clip: 'Idle_Loop', look: 0.7 }, skirt: COAT([0.24, 0.25, 0.3], 0.4), top: { hi: [0.24, 0.25, 0.3], lo: SOOT }, hat: { k: 'bowler', col: SOOT }, hair: 'parted' }),
+    hiker: MAN({ base: { clip: 'Walk_Loop', rate: 0.6 }, rx: 'plead', skirt: COAT(WARMC, 0.42), top: { hi: WARMC, lo: CORD }, hat: { k: 'flat', col: CORD }, goggles: 1, hair: 'parted' }),
+    lampman: RAILMAN({ base: { clip: 'Idle_Lantern_Loop' }, rx: 'lampup', props: { R: 'lamp' } }),
+    foreman: MAN({ girth: 1.15, base: { clip: 'Idle_FoldArms_Loop', look: 0.6 }, rx: 'no', skirt: COAT([0.26, 0.24, 0.24]), top: { hi: [0.26, 0.24, 0.24], lo: SOOT }, hat: { k: 'bowler', col: SOOT }, beard: 1 }),
+    carrier: RAILMAN({ c: 1.05, base: { clip: 'Walk_Loop', upper: 'Idle_Torch_Loop', rate: 0.7 }, rx: 'lampup', props: { L: 'lamp' } }),
+    dark: SHADE,
+    scare: { form: 'm', h: 1.95, c: 1.25, bare: { all: 1 }, skin: [0.7, 0.78, 0.84], band: { y0: 0.5, y1: 1.02, x: 0.3, col: [0.16, 0.17, 0.2] }, base: { clip: 'Zombie_Idle_Loop', look: 1, face: { jaw: 0.6, brow: -1 } }, rx: 'claw', hunch: 0.3 },
+    child: KID({ c: 0.8, base: { clip: 'Idle_Loop', look: 0.8 }, rx: 'wave', hair: 'long' }),
+    passenger: WOMAN({ base: { clip: 'Idle_Rail_Call', talk: 1 }, rx: 'wave', hat: { k: 'brim', col: [0.3, 0.32, 0.4] }, col: [0.62, 0.68, 0.78] }),
+    aboard: WOMAN({ c: 0.55, seated: 1, skirt: { hem: 0.42, flare: 0.015, col: [0.62, 0.68, 0.78], fold: 0 }, base: { clip: 'Sitting_Idle_Loop', look: 1 }, rx: 'deadpan', hat: { k: 'brim', col: [0.3, 0.32, 0.4] }, col: [0.62, 0.68, 0.78] }),
+    signalman: RAILMAN({ c: 1.05, h: 1.84, base: { clip: 'Idle_Rail_Call' }, rx: 'wave', props: { R: 'flag' } }),
+    gang: { c: 1.0, multi: () => [-0.82, 0, 0.82].map((x, i) => ({ x: x, z: (i % 2) * 0.3, d: LABOURER({ h: 1.72 + 0.04 * i, base: { clip: 'TreeChopping_Loop', rate: 0.8, t0: i * 0.9 }, rxs: ['deadpan', 'yes', 'stern'], props: { R: 'hammer' }, beard: i !== 1 }) })) },
+    sitter: WOMAN({ c: 0.25, seated: 1, skirt: { hem: 0.42, flare: 0.015, col: [0.8, 0.84, 0.88], fold: 0 }, base: { clip: 'Sitting_Idle_Loop' }, rx: 'wave', fade: -1, col: [0.8, 0.84, 0.88] }),
+    miners: { c: 1.0, multi: () => [-0.75, 0, 0.75].map((x, i) => ({ x: x, z: -i * 0.35, d: LABOURER({ h: 1.7, hat: { k: 'helmet', col: [0.3, 0.28, 0.24] }, skin: [0.5, 0.5, 0.5], base: { clip: 'Walk_Carry_Loop', rate: 0.7, t0: i * 0.5 }, rxs: ['deadpan', 'yes', 'wave'], props: i === 1 ? { R: 'pick' } : null }) })) },
+    crawler: { form: 'm', h: 1.8, c: -0.95, flip: 1, fade: -4, bare: { all: 1 }, skin: [0.72, 0.8, 0.86], base: { clip: 'Crouch_Fwd_Loop', rate: 1.2, look: 0.6, face: { jaw: 0.5 } }, rx: 'claw' },
+    navvy: LABOURER({ c: 1.1, h: 1.84, girth: 1.14, base: { clip: 'TreeChopping_Loop', rate: 0.85 }, rx: 'stern', props: { R: 'pick' } }),
+    boy: KID({ c: 0.62, h: 1.0, skirt: null, bare: null, legs: CORD, top: SHIRT, arms: SHIRT, base: { clip: 'Crouch_Idle_Loop' }, rx: 'shy' }),
+    ferry: MAN({ h: 1.9, c: 0.75, top: SOOT, arms: { hi: SOOT, lo: SOOT }, legs: SOOT, skin: [0.5, 0.56, 0.6], cape: { col: [0.15, 0.17, 0.2], hem: 0.35 }, hat: { k: 'hood', col: [0.15, 0.17, 0.2] }, base: TORCH, rx: 'yes', props: { L: 'pole' }, boat: 1, beard: 1, hairCol: GREYH }),
+    washer: WOMAN({ c: 0.75, seated: 1, base: { clip: 'Fixing_Kneeling', rate: 0.9 }, rx: 'no', hat: { k: 'veil', col: [0.6, 0.64, 0.68] }, col: [0.56, 0.62, 0.66], hairCol: GREYH, apron: { col: COLD, hem: 0.3 } }),
+    choir: { c: 1.42, multi: () => [-3, -2, -1, 0, 1, 2, 3].map((k, i) => ({ x: k * 0.3, y: -Math.abs(k) * 0.06, z: -(i % 2) * 0.2, d: (i % 2 ? WOMAN : MAN)({ h: i % 2 ? 1.62 : 1.74, c: 1.42, fade: 1.2, base: { clip: 'Idle_Loop', t0: i * 0.7, talk: 1, face: { jaw: 0.3 } }, rxs: ['talk', 'deadpan'], skirt: i % 2 ? { hem: 0.12, flare: 0.07, col: SLATE } : COAT(SOOT), top: i % 2 ? SLATE : { hi: SOOT, lo: SOOT }, col: SLATE, skin: [0.6, 0.72, 0.78] }) })) },
+    bride: WOMAN({ h: 1.72, c: 0.95, fade: 0.5, col: [0.88, 0.9, 0.9], hat: { k: 'veil', col: [0.9, 0.92, 0.92] }, base: { clip: 'Idle_Loop', upper: 'Spell_Simple_Idle_Loop', look: 1 }, rx: 'plead', skin: [0.68, 0.8, 0.86] }),
+    swimmer: { form: 'm', h: 1.76, c: 0.42, fade: -0.3, bare: { all: 1 }, skin: [0.66, 0.78, 0.86], base: { clip: 'Swim_Fwd_Loop', lift: -0.86, rate: 0.7, look: 0.8 }, rx: 'claw', hair: 'buzz', hairCol: DARKH },
+    master: RAILMAN({ h: 1.85, c: 1.05, girth: 1.1, base: TORCH, rx: 'bow', props: { L: 'lamp' }, skirt: COAT([0.2, 0.22, 0.3], 0.38), hairCol: GREYH }),
+    reunion: { c: 1.0, count: () => clamp(HL.groupN(), 1, 9), multi: () => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const rw = i < 5 ? 0 : 1, k = rw ? i - 5 : i, x = (k - (rw ? 1.5 : 2)) * 0.56 + rw * 0.28, who = ['master', 'passenger', 'child', 'signalman', 'navvy', 'bride', 'lampman', 'sitter', 'onlook'][i]; return { x: x, z: -rw * 0.6, d: Object.assign({}, DEF[who], { seated: 0, c: 1.0, fade: 0.04, base: { clip: ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'][i % 3], t0: i * 0.9 }, rx: null, rxs: ['wave', 'yes', 'bow', 'talk'] }) }; }) }
+  });
+
+  /* ---------- who they are: Harrow Green, May Eve ---------- */
+  const CREAM = [0.84, 0.8, 0.68], RUSSET = [0.56, 0.32, 0.2], MOSS = [0.38, 0.46, 0.32], EMBER = [0.8, 0.4, 0.2], STRAW = [0.8, 0.7, 0.44], BARK = [0.3, 0.24, 0.18];
+  const MASKS = { hare: [0.72, 0.62, 0.48], fox: [0.72, 0.36, 0.16], owl: [0.66, 0.6, 0.5], stag: [0.3, 0.22, 0.16], leaf: [0.3, 0.44, 0.22] };
+  const SMOCK = (o) => MAN(Object.assign({ top: { hi: CREAM, lo: BARK }, arms: CREAM, skirt: { hem: 0.55, flare: 0.05, col: CREAM }, legs: BARK, feet: BARK, hat: { k: 'brim', col: BARK }, beard: 1, hairCol: MIDH }, o));
+  const MASKED = (k, o) => Object.assign({ form: 'm', h: 1.74, c: 1.0, head: { k: k, col: MASKS[k] }, top: { hi: RUSSET, lo: BARK }, arms: RUSSET, legs: BARK, feet: BARK, cape: { col: k === 'leaf' ? MOSS : BARK, hem: 0.95 }, base: { clip: 'Idle_Loop', look: 1 }, rx: 'bow' }, o);
+  Object.assign(DEF, {
+    shepherd: SMOCK({ h: 1.84, base: TORCH, rx: 'yes', props: { L: 'staff' } }),
+    wellgirl: WOMAN({ h: 1.5, c: 0.95, col: CREAM, apron: { col: [0.9, 0.88, 0.8], hem: 0.3 }, base: { clip: 'Chest_Open', rate: 0.8 }, rx: 'shy', hairCol: [0.5, 0.36, 0.2] }),
+    dancers: { c: 1.1, orbit: [1.25, 0.9], multi: () => [0, 1, 2, 3].map((i) => ({ d: (i % 2 ? SMOCK : WOMAN)({ h: i % 2 ? 1.72 : 1.62, col: [CREAM, null, [0.86, 0.72, 0.7], null][i], hat: i % 2 ? { k: 'brim', col: BARK } : { k: 'crown', col: [0.9, 0.5, 0.5] }, skirt: i % 2 ? null : undefined, base: { clip: 'Jog_Fwd_Loop', rate: 0.75, t0: i * 0.4 }, rxs: ['dance'] }) })) },
+    fiddler: SMOCK({ skirt: COAT(MOSS, 0.5), top: { hi: MOSS, lo: BARK }, arms: MOSS, base: { clip: 'Idle_Loop', upper: 'Idle_TalkingPhone_Loop', sway: [0.08, 3] }, rx: 'bow', props: { R: 'fiddle', L: 'bowstick' } }),
+    feast: { c: 0.5, multi: () => ['fox', 'owl', 'hare'].map((k, i) => ({ x: (i - 1) * 0.66, d: MASKED(k, { h: 1.7, seated: 1, cape: null, base: { clip: i === 1 ? 'Sitting_Idle_Loop' : 'Sitting_Talking_Loop', t0: i, look: 0.5 }, rxs: ['yes', 'wave', 'deadpan'], fade: -0.2 }) })) },
+    hare: MASKED('hare', { h: 1.52, c: 0.85, base: { clip: 'Idle_Loop', look: 1, sway: [0.12, 1.3] }, rx: 'bow' }),
+    ringer: SMOCK({ base: { clip: 'TreeChopping_Loop', rate: 0.6 }, rx: 'yes' }),
+    wassail: SMOCK({ h: 1.76, top: { hi: RUSSET, lo: BARK }, arms: RUSSET, skirt: COAT(RUSSET, 0.5), base: { clip: 'Idle_Rail_Call', talk: 1, face: { jaw: 0.5 }, sway: [0.06, 2.2] }, rx: 'dance', props: { L: 'bowl' }, girth: 1.15 }),
+    swing: KID({ h: 1.2, c: 0.45, seated: 1, col: CREAM, base: { clip: 'Sitting_Idle_Loop', sway: [0.3, 1.9] }, rx: 'wave', hair: 'long', hairCol: [0.6, 0.48, 0.28], fade: -0.5 }),
+    keeper: SMOCK({ hat: { k: 'net', col: [0.72, 0.72, 0.62] }, glove: CREAM, base: { clip: 'Idle_Lantern_Loop' }, rx: 'deadpan', props: { R: 'bucket' } }),
+    stag: MASKED('stag', { h: 2.2, c: 0.95, top: BARK, arms: { hi: BARK, lo: BARK }, skin: [0.12, 0.1, 0.09], glove: [0.12, 0.1, 0.09], cape: { col: [0.2, 0.15, 0.12], hem: 0.4 }, base: { clip: 'Zombie_Idle_Loop', look: 1 }, rx: 'claw' }),
+    piper: SMOCK({ h: 1.6, c: 0.3, seated: 1, hat: { k: 'cone', col: MOSS }, skirt: null, top: { hi: MOSS, lo: BARK }, arms: MOSS, base: { clip: 'Sitting_Idle_Loop', upper: 'Consume', urate: 0.5 }, rx: 'yes', props: { R: 'pipe' }, fade: -0.6 }),
+    sexton: SMOCK({ c: 1.25, top: { hi: BARK, lo: SOOT }, arms: BARK, skirt: COAT(BARK), hat: { k: 'hood', col: BARK }, base: { clip: 'TreeChopping_Loop', rate: 0.55 }, rx: 'stern', props: { R: 'shovel' }, hairCol: GREYH, fade: 0.4 }),
+    queen: WOMAN({ h: 1.7, c: 1.0, col: [0.92, 0.88, 0.86], hat: { k: 'crown', col: [0.92, 0.5, 0.56] }, base: { clip: 'Idle_Loop', upper: 'Spell_Simple_Idle_Loop', look: 0.8 }, rx: 'bow', hairCol: [0.66, 0.5, 0.28] }),
+    mourner: WOMAN({ c: 0.7, seated: 1, col: [0.14, 0.14, 0.16], hat: { k: 'veil', col: [0.12, 0.12, 0.14] }, base: { clip: 'Fixing_Kneeling', rate: 0.4 }, rx: 'shy' }),
+    choirv: { c: 0.95, multi: () => [-0.5, 0, 0.5].map((x, i) => ({ x: x, d: KID({ h: 1.3, big: 1.4, c: 0.95, col: [0.9, 0.9, 0.86], skirt: { hem: 0.2, flare: 0.06, col: [0.9, 0.9, 0.86] }, bare: null, legs: [0.9, 0.9, 0.86], base: { clip: 'Idle_Loop', t0: i * 0.8, talk: 1, face: { jaw: 0.45 } }, rxs: ['talk', 'wave', 'shy'], hair: i === 1 ? 'crop' : 'long' }) })) },
+    seat: MASKED('leaf', { h: 1.7, c: 0.45, seated: 1, cape: null, top: { hi: MOSS, lo: BARK }, arms: MOSS, base: { clip: 'Sitting_Idle_Loop', upper: 'Idle_Rail_Call', look: 1 }, rx: 'yes', fade: -0.3 }),
+    revels: MASKED('stag', { h: 2.0, c: 0.95, top: EMBER, arms: { hi: EMBER, lo: EMBER }, skirt: { hem: 0.1, flare: 0.1, col: EMBER }, cape: { col: [0.5, 0.2, 0.12], hem: 0.6 }, head: { k: 'stag', col: [0.86, 0.74, 0.5] }, base: { clip: 'Idle_Loop', upper: 'Spell_Simple_Idle_Loop', look: 1 }, rx: 'bow' }),
+    proc: { c: 1.0, count: () => clamp(HL.groupN(), 1, 9), multi: () => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const rw = i < 5 ? 0 : 1, k = rw ? i - 5 : i, x = (k - (rw ? 1.5 : 2)) * 0.58 + rw * 0.29, kind = ['hare', 'fox', 'owl', 'stag', 'leaf'][i % 5]; return { x: x, z: -rw * 0.6, d: MASKED(kind, { h: 1.62 + 0.04 * ((i * 3) % 5), base: { clip: ['Idle_Loop', 'Idle_FoldArms_Loop', 'Zombie_Idle_Loop'][i % 3], t0: i * 0.9, look: 1 }, rxs: ['bow', 'yes', 'deadpan'] }) }; }) }
+  });
+
   /* ---------- an instance for one subject: one figure or several ---------- */
-  const pool = {};
+  const pool = {}, defOf = (sub) => DEF[sub.id] || DEF[sub.spr];
   function make(sub) {
-    const def = DEF[sub.spr]; if (!def || !st.ready) return null;
+    const def = defOf(sub); if (!def || !st.ready) return null;
     const root = new T3.Group(), figs = [], h = sub.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7;
     (def.multi ? def.multi(sub) : [{ d: def }]).forEach((q, i) => { const Fg = figure(q.d, i + h, sub); Fg.off = [q.x || 0, q.y || 0, q.z || 0]; root.add(Fg.root); figs.push(Fg); });
     return { root: root, def: def, figs: figs, flat: (r) => !!r.sub.atk && (def.off || 'knock') === 'knock' && r.dt > 0.5, focus: (v) => { const Fg = figs[def.multi ? Math.min(2, figs.length - 1) : 0]; Fg.B.Head.getWorldPosition(v); v.y += 0.07 * Fg.sc; return { yaw: root.rotation.y + (def.multi ? 0 : Fg.yawOff), d: def.multi ? 5.6 : 1.0 * Fg.sc + 0.3, up: def.multi ? -0.12 : 0.0 }; }, update: (s) => {
       const yaw = Math.atan2(s.cam[0] - s.pos[0], s.cam[2] - s.pos[2]), feet = s.pos[1] - def.c, n = def.count ? Math.min(figs.length, def.count()) : figs.length; let back = 0;
-      figs.forEach((Fg, i) => { Fg.root.visible = i < n; if (i >= n) return; const o = Fg.update(Object.assign({ feet: feet }, s), i); if (Math.abs(o.back) > Math.abs(back)) back = o.back; Fg.root.position.set(Fg.off[0], Fg.off[1] + o.lift, Fg.off[2]); Fg.root.rotation.y = Fg.yawOff; });
+      figs.forEach((Fg, i) => { Fg.root.visible = i < n; if (i >= n) return; const o = Fg.update(Object.assign({ feet: feet }, s), i); if (Math.abs(o.back) > Math.abs(back)) back = o.back; Fg.root.position.set(Fg.off[0], Fg.off[1] + o.lift, Fg.off[2]); Fg.root.rotation.y = Fg.yawOff;
+        if (def.orbit) { const an = s.t * def.orbit[1] + i * TAU / figs.length; Fg.root.position.set(cos(an) * def.orbit[0], Fg.off[1] + o.lift, sin(an) * def.orbit[0]); Fg.root.rotation.y = (-an - yaw) * (1 - o.turn) + Fg.yawOff; } });
       root.position.set(s.pos[0] - sin(yaw) * back, feet, s.pos[2] - cos(yaw) * back); root.rotation.y = yaw; root.updateMatrixWorld(true);
       figs.forEach((Fg, i) => { if (i < n) Fg.finish(s); });
     } };
@@ -1644,8 +1743,8 @@ HL.G3 = (function () {
     snapR.render(snapS, snapC); return snapR.domElement;
   }
   // build a case's figures a few at a time before anyone photographs them, so the first reveal does not stall the ride
-  function warm(subs, each) { const todo = subs.filter((q) => DEF[q.spr] && !(q.id in pool)); const step = () => { const q = todo.shift(); if (!q) return; try { const f = get(q); if (f && each) each(f); } catch (e) {} setTimeout(step, 80); }; step(); }
-  return { load: load, make: make, get: get, snap: snap, warm: warm, figure: figure, DEF: DEF, pool: pool, RX: RX, st: st, P: P };
+  function warm(subs, each) { const todo = subs.filter((q) => defOf(q) && !(q.id in pool)); const step = () => { const q = todo.shift(); if (!q) return; try { const f = get(q); if (f && each) each(f); } catch (e) {} setTimeout(step, 80); }; step(); }
+  return { load: load, make: make, get: get, snap: snap, warm: warm, has: (sub) => !!defOf(sub), figure: figure, DEF: DEF, pool: pool, RX: RX, st: st, P: P };
 })();
 
 /* ===== HOLLOW LINE · casting: every spirit, every motion, on one page (#cast) ===== */
@@ -1670,14 +1769,15 @@ HL.Casting = (function () {
     const ring = new T3.Mesh(new T3.RingGeometry(2.56, 2.6, 64), new T3.MeshBasicMaterial({ color: 0x2c3540 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
     const size = () => { const w = wrap.clientWidth, h = wrap.clientHeight; R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 38 : 30; cam.updateProjectionMatrix(); }; window.addEventListener('resize', size); size();
     const S = { i: 0, mode: 'work', t0: 0, plain: false, clip: null, yaw: 0.35, pitch: 0.08, dist: 4.6, fig: null, key: null }, keys = Object.keys(G.DEF);
-    try { HL.use(3); } catch (e) {}
-    const title = (k) => { const s = (HL.SUBJ || []).find((q) => q.spr === k); return s ? s.name.toUpperCase() : k.toUpperCase(); }, host = (k) => !!(HL.SUBJ || []).find((q) => q.spr === k && q.atk);
+    const idx = {}, CASES = ['', 'Wren Hollow', 'Harrow Green', 'Fenmoor General']; [3, 1, 2].forEach((n) => { try { HL.use(n); HL.SUBJ.forEach((q) => { [q.id, q.spr].forEach((k) => { if (G.DEF[k] && !idx[k]) idx[k] = { name: q.name, atk: !!q.atk, cs: n }; }); }); } catch (e) {} }); HL.groupN = () => 9;
+    keys.length = 0; [3, 1, 2].forEach((n) => Object.keys(G.DEF).forEach((k) => { if (idx[k] && idx[k].cs === n) keys.push(k); }));
+    const title = (k) => (idx[k] ? idx[k].name.toUpperCase() : k.toUpperCase()), host = (k) => !!(idx[k] && idx[k].atk);
     const hi = (b, on) => { b.style.background = on ? '#3c5068' : '#1a2028'; b.style.borderColor = on ? '#8fb0d0' : '#39424e'; };
     function pick(i) {
       S.i = (i + keys.length) % keys.length; const k = keys[S.i], d = G.DEF[k]; if (S.fig) scene.remove(S.fig.root);
       S.key = k; S.fig = G.make({ id: 'cast_' + k, spr: k, atk: host(k) ? { t: 0 } : null }); scene.add(S.fig.root); S.clip = null; go('work');
       const one = d.multi ? null : d, b = one ? (typeof one.base === 'string' ? one.base : one.base && one.base.clip) : 'group';
-      name.textContent = title(k); info.textContent = (S.i + 1) + ' / ' + keys.length + ' · ' + (one ? (one.form === 'f' ? 'woman' : 'man') + (one.kid ? ', child size' : '') : 'several figures') + ' · ' + String(b).replace(/_Loop|_/g, ' ').trim().toLowerCase() + (host(k) ? ' · hostile' : '');
+      name.textContent = title(k); info.textContent = (S.i + 1) + ' / ' + keys.length + ' · ' + CASES[idx[k].cs] + ' · ' + (one ? (one.form === 'f' ? 'woman' : 'man') + (one.kid ? ', child size' : '') : 'several figures') + ' · ' + String(b).replace(/_Loop|_/g, ' ').trim().toLowerCase() + (host(k) ? ' · hostile' : '');
       B.angry.style.display = B.off.style.display = host(k) ? '' : 'none'; B.found.style.display = B.live.style.display = host(k) ? 'none' : '';
     }
     function go(m) { S.mode = m; S.t0 = performance.now() / 1000; if (m !== 'clip') S.clip = null; ['work', 'found', 'live', 'angry', 'off'].forEach((k) => hi(B[k], k === m)); Array.prototype.forEach.call(clips.children, (c) => hi(c, c.textContent === S.clipName && m === 'clip')); }
@@ -3900,7 +4000,7 @@ HL.Cam = (function () {
   // into the photograph: the modelled figure where there is one (and once three.js has arrived), the painted one otherwise
   function paint(g, drawn, W, H, t, route) {
     drawn.forEach((d) => {
-      try { if (HL.G3 && window.THREE && route != null && HL.G3.DEF[d.sub.spr]) { const cam = HL.camAt(route, t), pp = HL.posNow(d.sub, route, t), pr = HL.project(cam, pp), cv = pr && HL.G3.snap(d.sub, cam, t, d.k, pp); if (cv) { const s = d.sub.rad() * pr.k * 480 * 1.9, S = d.rf * H * 1.9; g.globalAlpha = clamp(d.m, 0, 1); g.drawImage(cv, pr.u * 640 - s, pr.v * 480 - s, s * 2, s * 2, d.fx * W - S, d.fy * H - S, S * 2, S * 2); g.globalAlpha = 1; return; } } } catch (e) { P.err3 = String(e); }
+      try { if (HL.G3 && window.THREE && route != null && HL.G3.has(d.sub)) { const cam = HL.camAt(route, t), pp = HL.posNow(d.sub, route, t), pr = HL.project(cam, pp), cv = pr && HL.G3.snap(d.sub, cam, t, d.k, pp); if (cv) { const s = d.sub.rad() * pr.k * 480 * 1.9, S = d.rf * H * 1.9; g.globalAlpha = clamp(d.m, 0, 1); g.drawImage(cv, pr.u * 640 - s, pr.v * 480 - s, s * 2, s * 2, d.fx * W - S, d.fy * H - S, S * 2, S * 2); g.globalAlpha = 1; return; } } } catch (e) { P.err3 = String(e); }
       HL.Spirits.draw(g, d.sub, d.fx * W, d.fy * H, d.rf * H, { m: d.m, rx: d.rx, t: t, k: d.k, n: HL.groupN() });
     });
   }
