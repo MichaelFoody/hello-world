@@ -269,7 +269,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <div class="aim"><i></i>WHO IS BREATHING HERE?</div>
         <div class="join">
           <canvas id="qr" width="120" height="120"></canvas>
-          <div><b>CAMERAS</b><span>Open this page on each phone and aim its camera at this screen. Nobody can see a spirit until it is photographed: not here, not through a phone. When the lantern on the trolley gutters, one is near: find what it disturbs on this screen, photograph that spot, and the spirit appears here for everyone. Someone is breathing beside the lamp.</span><span id="qrUrl"></span></div>
+          <div><b>CAMERAS</b><span>Open this page on each phone and aim its camera at this screen. A spirit hides before it shows itself. When the lantern on the trolley gutters, one is hiding: find what it disturbs on this screen and photograph that spot to catch it unaware, for the most points. Wait, and it shows itself anyway, then runs or comes for you. Someone is breathing beside the lamp.</span><span id="qrUrl"></span></div>
         </div>
         <div class="keys">Sound up: loud things are lures · F full screen · M mute · ← → set the points · ESC platform · <a href="#cam">use this screen as a camera</a></div>
       </div>
@@ -299,7 +299,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <ol>
         <li>Put this same page on the TV from a computer, with the sound up.</li>
         <li>Start the camera here and aim at the TV. Keep its white frame inside the small map.</li>
-        <li>You cannot see a spirit, here or on the TV, until it is photographed. When the lantern on the TV gutters, one is near. Find what it disturbs (breath, dust, a chair that moves), aim at that spot and shoot. A hit shows the spirit on the TV for everyone.</li>
+        <li>Watch the TV, not your phone. A spirit hides at first: when the lantern on the TV gutters, find what it disturbs (breath, dust, a chair that moves), aim at that spot and shoot. Caught unaware, it scores the most and comes right up to the screen. Leave it and it shows itself anyway: still worth a photograph, but worth less, and the unfriendly ones are coming for you. A few things never show on the TV at all. Only a camera finds those.</li>
       </ol>
       <button id="camGo" type="button">START CAMERA</button>
       <p id="camNote"></p>
@@ -569,9 +569,22 @@ var HL = (function () {
     const m = mOf(sub, t), r = CTX.react, k = rpK(sub, t);
     return k < 1 ? Math.max(m, 0.5) * k : r && r.id === sub.id ? Math.max(m, rxEnv(t - r.t0)) : m;
   }
+  // a spirit hides at first: only what it disturbs can be seen. Then it shows itself, and after that it runs, or it comes for you.
+  const phaseT = (sub) => { const k = sub.mv ? sub.mv[CTX.run & 1] : sub.m, a = k[0][0], b = k[k.length - 1][0]; return sub.ph != null ? sub.ph : sub.atk ? Math.max(a + 0.6, sub.atk.t - 2.2) : a + clamp((b - a) * 0.55, 1.6, 5); };
+  const candid = (sub, t) => sub.cls === 'T' && !sub.secret && t < phaseT(sub);
+  // one that answers a flash comes right up to whoever is watching, and stays a while
+  const loomEnv = (dt) => (dt < 0 || dt > REACT ? 0 : smooth(dt / 0.3) * (1 - smooth((dt - (REACT - 0.9)) / 0.7)));
+  // where a spirit is shown. One that shows itself does it nearer than it hid; one caught unaware comes right up to the bed.
+  function posNow(sub, route, t) {
+    const p = sub.pos(t); if (sub.cls !== 'T' || sub.atk || sub.route === 'P') return p;
+    const r = CTX.react, e1 = r && r.id === sub.id ? loomEnv(t - r.t0) : 0, e2 = sub.secret ? 0 : smooth((t - phaseT(sub)) / 0.4); if (e1 <= 0 && e2 <= 0) return p;
+    const cam = camAt(route, t), dx = p[0] - cam.eye[0], dz = p[2] - cam.eye[2], dh = Math.hypot(dx, dz) || 1, dT = 1.7 + 1.1 * sub.rad(), dL = Math.max(dT + 1.5, 0.45 * dh);
+    const D = lerp(lerp(dh, Math.min(dh, dL), e2), Math.min(dh, dT), e1), k = 0.6 * Math.max(e1, 0.6 * e2), fl = Math.hypot(cam.f[0], cam.f[2]) || 1, ux = lerp(dx / dh, cam.f[0] / fl, k), uz = lerp(dz / dh, cam.f[2] / fl, k), n = Math.hypot(ux, uz) || 1, yT = cam.eye[1] - 0.22;
+    return [cam.eye[0] + ux / n * D, lerp(lerp(p[1], lerp(p[1], yT, 0.5), e2), yT, e1), cam.eye[2] + uz / n * D];
+  }
   const mSign = (sub, route, t) => (applies(sub, route) ? Math.max(mOf(sub, t), mOf(sub, t + 0.8)) * rpK(sub, t) : 0);
   // the report: what a run on this road can hold, in order of appearance (flagged ones only once stirred)
-  const onRoute = (route, all) => CUR.SUBJ.filter((s) => s.cls !== 'vote' && s.cls !== 'x' && s.route !== 'P' && (s.route === 'C' || (route === 1 && s.route === 'L') || (route === 2 && s.route === 'R')) && (all || !s.flag || CTX[s.flag])).sort((a, b) => a.t0 - b.t0);
+  const onRoute = (route, all, has) => CUR.SUBJ.filter((s) => (!s.secret || (has && has(s))) && s.cls !== 'vote' && s.cls !== 'x' && s.route !== 'P' && (s.route === 'C' || (route === 1 && s.route === 'L') || (route === 2 && s.route === 'R')) && (all || !s.flag || CTX[s.flag])).sort((a, b) => a.t0 - b.t0);
 
   /* ---- camera: it drifts toward the lures, never toward the real thing ---- */
   // route: -1 lobby, 0 undecided, 1 left road, 2 right road
@@ -605,7 +618,7 @@ var HL = (function () {
     const cam = camAt(route, t), out = [], SUBJ = CUR.SUBJ;
     for (let i = 0; i < SUBJ.length; i++) {
       const sub = SUBJ[i], m = mNow(sub, route, t); if (m < 0.12) continue;
-      const pr = project(cam, sub.pos(t)); if (!pr) continue;
+      const pr = project(cam, posNow(sub, route, t)); if (!pr) continue;
       const r = sub.rad() * pr.k;
       if (pr.u < -r || pr.u > 1 + r || pr.v < -r || pr.v > 1 + r) continue;
       out.push({ sub: sub, m: m, u: pr.u, v: pr.v, r: r, depth: pr.depth });
@@ -616,12 +629,12 @@ var HL = (function () {
   /* ---- picture evaluation ----
      Catching it at all is half the score. fx, fy: subject centre in the picture (0..1);
      rf: subject radius as a fraction of picture height; provoked: taken while it was reacting to a flash. */
-  function grade(value, m, fx, fy, rf, provoked, nerve) {
+  function grade(value, m, fx, fy, rf, provoked, nerve, unaware) {
     if (!(fx > 0 && fx < 1 && fy > 0 && fy < 1)) return null;
     const d = 2 * rf, size = d <= 0.42 ? d / 0.42 : d <= 1.05 ? 1 : Math.max(0.35, 1 - (d - 1.05) * 0.9);
     const cut = clamp(Math.min(Math.min(fx, 1 - fx) / (rf * 0.75), Math.min(fy, 1 - fy) / rf), 0, 1);
     const off = Math.max(Math.abs(fx - 0.5), Math.abs(fy - 0.5)) * 2, frame = (1 - Math.pow(off, 1.6)) * (0.4 + 0.6 * cut);
-    const g = { caught: Math.round(value * 0.5 * clamp(m / 0.5, 0, 1)), size: Math.round(value * 0.2 * size), frame: Math.round(value * 0.15 * frame), clear: Math.round(value * 0.15 * clamp(m, 0, 1)), bonus: (provoked ? Math.round(value * 0.2) : 0) + Math.round(value * 0.3 * (nerve || 0)) };
+    const g = { caught: Math.round(value * 0.5 * clamp(m / 0.5, 0, 1)), size: Math.round(value * 0.2 * size), frame: Math.round(value * 0.15 * frame), clear: Math.round(value * 0.15 * clamp(m, 0, 1)), bonus: (provoked ? Math.round(value * 0.2) : 0) + Math.round(value * 0.3 * (nerve || 0)) + (unaware ? Math.round(value * 0.35) : 0) };
     g.total = g.caught + g.size + g.frame + g.clear + g.bonus; g.q = value ? (g.total - g.bonus) / value : 0;
     g.grade = g.q >= 0.92 ? 'S' : g.q >= 0.8 ? 'A' : g.q >= 0.66 ? 'B' : g.q >= 0.5 ? 'C' : 'D';
     g.sizeQ = size; g.frameQ = frame; g.momentQ = clamp(m, 0, 1); g.cut = cut < 0.999;
@@ -634,11 +647,11 @@ var HL = (function () {
 
   const api = { clamp: clamp, lerp: lerp, smooth: smooth, keys: keys, rng: rng, GEO: GEO, encode: encode, decode: decode, gray: gray,
     DUR: DUR, VOTE: VOTE, sAt: sAt, vAt: vAt, PATH: PATH, SD: SD, END: END, TUN: TUN, LAKE: LAKE, GANTRY: GANTRY, CROSS: CROSS, xz: xz, yAt: yAt, tan: tan, at: at,
-    applies: applies, onRoad: onRoad, onRoute: onRoute, mOf: mOf, mNow: mNow, mSign: mSign, rpK: rpK, camAt: camAt, project: project, visible: visible, grade: grade, rank: rank,
+    applies: applies, onRoad: onRoad, onRoute: onRoute, phaseT: phaseT, candid: candid, posNow: posNow, loomEnv: loomEnv, mOf: mOf, mNow: mNow, mSign: mSign, rpK: rpK, camAt: camAt, project: project, visible: visible, grade: grade, rank: rank,
     ctx: ctx, CTX: CTX, REACT: REACT, rxEnv: rxEnv, REUNION_MAX: REUNION_MAX, groupN: groupN, lanternArc: lanternArc, lampsArc: lampsArc, trainD: trainD, deepSide: deepSide, mmss: mmss, hint: hint,
     CASES: CASES, addCase: addCase, use: use, makePath: makePath, win: win, steady: steady, odd: odd, PEN: 300 };
   addCase(1, { NAME: 'Wren Hollow', TITLE: 'THE BRANCH LINE', BLURB: 'A closed railway at night. Quiet. Watch what moves.', ROUTES: ['', 'Tunnel road', 'Trestle road'], PATH: PATH, SD: SD, END: END, yAt: wrenY, eyeH: 2.1, SUBJ: WSUBJ, forkLook: () => at(1, GANTRY, 0, 3.6),
-    CAPS: [[1, 'WREN HOLLOW BRANCH · CLOSED 1962'], [6.5, 'WHEN YOUR LANTERN GUTTERS, ONE IS NEAR · PHOTOGRAPH WHAT IT DISTURBS'], [54, 'LEVEL CROSSING'], [75, 'WREN HOLLOW HALT'], [97, 'POINTS AHEAD'], [121, 'BLACKWATER TUNNEL', 1], [121, 'THE MERE TRESTLE', 2], [197, 'END OF THE LINE']] });
+    CAPS: [[1, 'WREN HOLLOW BRANCH · CLOSED 1962'], [6.5, 'WHEN YOUR LANTERN GUTTERS, ONE IS HIDING · PHOTOGRAPH WHAT IT DISTURBS BEFORE IT SHOWS ITSELF'], [54, 'LEVEL CROSSING'], [75, 'WREN HOLLOW HALT'], [97, 'POINTS AHEAD'], [121, 'BLACKWATER TUNNEL', 1], [121, 'THE MERE TRESTLE', 2], [197, 'END OF THE LINE']] });
   use(1);
   return api;
 })();
@@ -717,7 +730,7 @@ if (typeof module !== 'undefined') module.exports = HL;
 
   HL.addCase(2, { NAME: 'Harrow Green', TITLE: 'MAY EVE', BLURB: 'A village on its feast night. Loud. Most of what jumps at you is nothing.', ROUTES: ['', 'Orchard road', 'Church path'],
     PATH: P.PATH, SD: SD, END: END, GATE: GATE, EFF: EFF, HILL: HILL, yAt: (route, s) => HILL(HL.xz(route, s)[1]), eyeH: 2.1, SUBJ: SUBJ, forkLook: () => at(1, GATE, 0, 2.6),
-    CAPS: [[1, 'HARROW GREEN · MAY EVE'], [6.5, 'THE LANTERN GUTTERS FOR SPIRITS · NOT FOR CATS'], [26, 'THE GREEN MAN'], [54, 'THE GREEN'], [75, 'THE VILLAGE HALL'], [97, 'THE LYCHGATE'], [121, 'ORCHARD ROAD', 1], [121, 'CHURCH PATH', 2], [150, 'THE DRUMS HAVE STARTED'], [190, 'THE HILL']] });
+    CAPS: [[1, 'HARROW GREEN · MAY EVE'], [6.5, 'THE LANTERN GUTTERS FOR WHAT IS HIDING · CATCH IT BEFORE IT SHOWS ITSELF · NOT FOR CATS'], [26, 'THE GREEN MAN'], [54, 'THE GREEN'], [75, 'THE VILLAGE HALL'], [97, 'THE LYCHGATE'], [121, 'ORCHARD ROAD', 1], [121, 'CHURCH PATH', 2], [150, 'THE DRUMS HAVE STARTED'], [190, 'THE HILL']] });
   HL.use(1);
 })();
 
@@ -752,6 +765,10 @@ if (typeof module !== 'undefined') module.exports = HL;
     { id: 'hporter', route: 'C', cls: 'T', spr: 'porter', atk: { t: 24.6, kind: 'trolley' }, name: 'The Night Porter', value: 900, radius: 1.1, m: angry(19, 24.6), pos: (t) => rush(t, 19, 24.6, 24, 1.3, 3.0, 0.5, 1.0) },
     /* the long corridor */
     { id: 'hexit', route: 'C', cls: 'm', name: 'The Exit Sign', value: 150, radius: 0.6, look: 0.3, m: steady(27, 37.5, 0.8), pos: () => A(32.5, 15, 0.3, 2.75) },
+    /* secrets: nothing on the TV gives these away. Only a camera pointed the right way finds them. */
+    { id: 'hsec1', route: 'C', cls: 'T', secret: 1, spr: 'visitor', name: 'The Visitor', value: 800, radius: 0.95, m: win(9.5, 16.5), pos: () => at(1, 44, 5.1, 1.0) },
+    { id: 'hsec2', route: 'C', cls: 'T', secret: 1, spr: 'orderly', name: 'The Orderly', value: 800, radius: 0.95, m: win(34.5, 41), pos: () => at(1, 116, 3.6, 1.0) },
+    { id: 'hsec3', route: 'C', cls: 'T', secret: 1, spr: 'twin', name: 'The Other Child', value: 800, radius: 0.7, m: win(84, 92.5), pos: () => at(1, 226, -4.8, 0.62) },
     { id: 'hnurse', route: 'C', cls: 'T', spr: 'sister', sets: 'aboard', omen: 'THE SISTER HAS NOTED YOU', name: 'The Night Sister', value: 800, radius: 1.0, mv: [win(31, 35.5), win(33, 37.5)], pos: () => A(34, 14, -3.3, 1.0) },
     { id: 'hdrip', route: 'C', cls: 'T', spr: 'walker', atk: { t: 46.4, kind: 'lunge' }, name: 'The Walker', value: 900, radius: 1.05, m: angry(41, 46.4), pos: (t) => rush(t, 41, 46.4, 17, 1.9, 2.7, 0.55, 1.05) },
     { id: 'hpans', route: 'C', cls: 'x', name: 'Bedpans', value: 0, radius: 0.8, scare: { t: 50.4, k: 0.7 }, m: pop(50.4, 2.2), pos: () => A(50.4, 6.5, -1.7, 0.5), debunk: 'A stack of bedpans. Gravity.' },
@@ -802,7 +819,7 @@ if (typeof module !== 'undefined') module.exports = HL;
 
   HL.addCase(3, { NAME: 'Fenmoor General', TITLE: 'NIGHT SHIFT', BLURB: 'An abandoned hospital. Some of them attack. Photograph those before they reach you.', ROUTES: ['', 'Basement', 'Old wing'],
     PATH: P.PATH, SD: SD, END: END, LIFT: LIFT, HW: HW, ROOMS: ROOMS, eyeH: 1.72, SUBJ: SUBJ, forkLook: () => at(1, LIFT, 0, 2.3),
-    CAPS: [[1, 'FENMOOR GENERAL · BUILT OVER THE FEN, 1911 · CLOSED 1989'], [6.5, 'WHEN YOUR LANTERN GUTTERS, ONE IS NEAR · PHOTOGRAPH WHAT IT DISTURBS'], [17, 'SOME HERE ARE NOT FRIENDLY · PHOTOGRAPH THEM BEFORE THEY REACH YOU'], [54, 'KITCHENS'], [75, 'CHILDREN\'S WARD'], [97, 'THE LIFTS'], [121, 'BASEMENT · BOILERS · HYDROTHERAPY · MORTUARY', 1], [121, 'OLD WING · X-RAY · THEATRE · WARD 7', 2], [193, 'THE DAY ROOM']] });
+    CAPS: [[1, 'FENMOOR GENERAL · BUILT OVER THE FEN, 1911 · CLOSED 1989'], [6.5, 'WHEN YOUR LANTERN GUTTERS, ONE IS HIDING · PHOTOGRAPH WHAT IT DISTURBS BEFORE IT SHOWS ITSELF'], [17, 'SOME HERE ARE NOT FRIENDLY · WHEN ONE SHOWS ITSELF, PHOTOGRAPH IT BEFORE IT REACHES YOU'], [54, 'KITCHENS'], [75, 'CHILDREN\'S WARD'], [97, 'THE LIFTS'], [121, 'BASEMENT · BOILERS · HYDROTHERAPY · MORTUARY', 1], [121, 'OLD WING · X-RAY · THEATRE · WARD 7', 2], [193, 'THE DAY ROOM']] });
   HL.use(1);
 })();
 
@@ -1452,7 +1469,7 @@ HL.G3 = (function () {
   const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   function mats(F, d) {
     const cols = (n) => { const a = []; for (let i = 0; i < n; i++) a.push(new T3.Color(1, 1, 1)); return a; }, pars = []; for (let i = 0; i < NP; i++) pars.push(new T3.Vector4(0, 0, 0.12, 0.34));
-    const U = { uTint: { value: new T3.Color(1, 0.5, 0.42) }, uRim: { value: new T3.Color(0.45, 0.65, 1.0) }, uTintK: { value: 0 }, uAlpha: { value: 0.95 }, uAppear: { value: 1 }, uTime: { value: 0 }, uFeet: { value: 0 }, uFade: { value: 0.5 }, uPlain: { value: 0 }, uMouth: { value: 0 }, uGain: { value: 0.8 }, uHide: { value: -1 }, uLo: { value: cols(NP) }, uHi: { value: cols(NP) }, uPar: { value: pars }, uBand: { value: new T3.Vector4(0, 0, 0, 0) }, uBandCol: { value: new T3.Color(1, 1, 1) }, tOut: { value: F.tOut }, tSkin: { value: F.tSkin }, tSkin2: { value: F.tSkin2 }, tEye: { value: F.tEye }, tHair: { value: F.tHair } };
+    const U = { uTint: { value: new T3.Color(1, 0.5, 0.42) }, uRim: { value: new T3.Color(0.45, 0.65, 1.0) }, uTintK: { value: 0 }, uAlpha: { value: 0.95 }, uAppear: { value: 1 }, uTime: { value: 0 }, uFeet: { value: 0 }, uFade: { value: 0.5 }, uPlain: { value: 0 }, uMouth: { value: 0 }, uGain: { value: 0.7 }, uHide: { value: -1 }, uLo: { value: cols(NP) }, uHi: { value: cols(NP) }, uPar: { value: pars }, uBand: { value: new T3.Vector4(0, 0, 0, 0) }, uBandCol: { value: new T3.Color(1, 1, 1) }, tOut: { value: F.tOut }, tSkin: { value: F.tSkin }, tSkin2: { value: F.tSkin2 }, tEye: { value: F.tEye }, tHair: { value: F.tHair } };
     const set = (p, hi, lo, sel, mode, e0, e1) => { U.uHi.value[p].setRGB(hi[0], hi[1], hi[2]); lo = lo || hi; U.uLo.value[p].setRGB(lo[0], lo[1], lo[2]); U.uPar.value[p].set(sel, mode || 0, e0 == null ? 0.12 : e0, e1 == null ? 0.34 : e1); };
     const two = (v, dk) => (v && v.hi ? [v.hi, v.lo || mul(v.hi, dk)] : [v, mul(v, dk)]), skin = d.skin || [0.8, 0.84, 0.82], hair = d.hairCol || [0.3, 0.27, 0.24], top = two(d.top || [0.62, 0.64, 0.62], 0.4), arms = two(d.arms || (d.top && d.top.hi) || d.top || [0.62, 0.64, 0.62], 0.4), legs = d.legs || [0.24, 0.24, 0.25], feet = d.feet || [0.1, 0.1, 0.1], pat = d.stripe ? 1 : 0;
     set(P.skin, skin, mul(skin, 0.5), 2, 0, 0.2, 0.55); set(P.hand, d.glove || skin, mul(d.glove || skin, 0.5), 3, 0, 0.2, 0.55); set(P.hair, hair, mul(hair, 0.45), 5, 0, 0.35, 0.8);
@@ -1511,7 +1528,11 @@ HL.G3 = (function () {
     // the pose for this moment: what it was doing, what it means to do, and what it does when it is seen
     Fg.update = (s, i) => {
       i = i || 0; const t = s.t + Fg.seed * 1.37, r = s.hostile ? smooth(clamp(s.k * 1.2, 0, 1)) : 0, q = s.q - i * 0.13, base = MOT(d.base), e = Object.assign({ jaw: 0, brow: 0, browUp: 0, eye: 1 }, d.face || {}, base.face || {});
-      lay.length = 0; let turn = 0, back = 0, lift = 0, look = base.look || 0, bow = 0, shake = 0, used = 0, usedL = 0, jolt = 0, hide = -1; const half = d.seated ? 'u' : null;
+      lay.length = 0; let turn = 0, back = 0, lift = 0, look = base.look || 0, bow = 0, shake = 0, used = 0, usedL = 0, jolt = 0, hide = -1, away = 0; const half = d.seated ? 'u' : null;
+      // it has noticed you and it is leaving: a start, then it turns and runs (one that is sitting only looks up, and goes)
+      const flee = (qn) => { if (qn < 0) return; if (half) { jolt = smooth(qn / 0.1) * (1 - smooth((qn - 0.5) / 0.4)); look = Math.max(look, smooth(qn / 0.2)); mixE(e, { browUp: 1, eye: 1.1, jaw: 0.5 }, smooth(qn / 0.15)); return; }
+        const w0 = smooth(qn / 0.08) * (1 - smooth((qn - 0.32) / 0.2)), w1 = smooth((qn - 0.3) / 0.25); put(d.flinch || 'Hit_Chest', qn, w0, null, 'r0', false); put('Jog_Fwd_Loop', qn * 1.1, w1, null, 'f'); used += Math.min(1, w0 + w1); usedL = used;
+        mixE(e, { browUp: 1, eye: 1.1, jaw: 0.6, brow: 0.4 }, Math.max(w0, w1)); look = Math.max(look, w0); away = smooth((qn - 0.3) / 0.35); back = 2.8 * Math.max(0, qn - 0.45); };
       if (base.talk) e.jaw = Math.max(e.jaw, 0.1 + 0.14 * sin(t * 9.1) * sin(t * 2.3 + 1));
       if (r > 0) mixE(e, { brow: -1, jaw: 0.08 + 0.25 * r, eye: 1.08 }, r);
       const A = d.atk, struck = s.kind === 'strike' || s.kind === 'scare';
@@ -1528,15 +1549,15 @@ HL.G3 = (function () {
           turn = smooth((q - 0.05) / 0.15) * (1 - smooth((q - (s.dur - 1.0)) / 0.6)); look = Math.max(look, (X.look == null ? 1 : X.look) * Math.max(w0, w1)); lift += (X.lift || 0) * w1;
           if (X.bow) bow = w1 * smooth((qq - 0.2) / 0.5) * (1 - smooth((qq - 1.7) / 0.6)); if (X.shake) shake = w1 * 0.22 * sin(qq * 5.5);
         }
-      } else if (struck) {
+      } else if (s.kind === 'live' && !s.hostile) { flee(s.q - Math.min(0.9, 0.35 * s.dur)); } else if (s.kind === 'late' && !s.hostile) { flee(s.q); } else if (struck) {
         const w = smooth(s.q / 0.08); if (!(A && Fg.atkT != null)) { put(d.lunge || 'Zombie_Scratch', 0.55 + s.q * 0.9, w, null, 'r', false); used += w; }
         mixE(e, { jaw: 1, brow: -1, eye: 1.3 }, w); turn = 1; look = 1; back = -0.45 * smooth(s.q / 0.2);
       }
-      if (s.face) Object.assign(e, s.face); if (!(s.kind === 'seen' && !s.hostile)) usedL = used;
+      if (s.face) Object.assign(e, s.face); if (!(s.kind === 'seen' && !s.hostile) && !half) usedL = used;
       layM(s.clip ? { clip: s.clip } : base, base.by === 'rage' && !s.clip ? r * (st.clips[base.clip].duration - 0.01) / (base.rate || 1) : t, clamp(1 - usedL, 0, 1), clamp(1 - used, 0, 1), 'b');
       Object.keys(acts).forEach((k) => { acts[k].setEffectiveWeight(0); }); lay.forEach((p) => { p[0].setEffectiveWeight(p[0].getEffectiveWeight() + p[1]); }); mixer.update(0);
-      lift += (base.lift || 0) * clamp(1 - usedL, 0, 1); Fg.yawOff = (base.yaw || 0) * (1 - turn); fx = { e: e, look: look, bow: bow + (d.bow || 0), shake: shake, hunch: d.hunch || 0, lean: (base.lean || 0) - 0.16 * jolt };
-      U.uTintK.value = 0.45 * r; U.uRim.value.setRGB(lerp(0.42, 1.0, r), lerp(0.62, 0.32, r), lerp(1.0, 0.22, r)); U.uAppear.value = s.a; U.uTime.value = s.wall; U.uFeet.value = s.feet + (d.fade == null ? 0.04 : d.fade); U.uFade.value = 0.5 * sc; U.uHide.value = hide; U.uPlain.value = s.plain ? 1 : 0; U.uAlpha.value = s.plain ? 1 : 0.95; U.uGain.value = s.gain || 0.8;
+      lift += (base.lift || 0) * clamp(1 - usedL, 0, 1); Fg.yawOff = (base.yaw || 0) * (1 - turn) + PI * away; fx = { e: e, look: look, bow: bow + (d.bow || 0), shake: shake, hunch: d.hunch || 0, lean: (base.lean || 0) - 0.16 * jolt };
+      U.uTintK.value = 0.45 * r; U.uRim.value.setRGB(lerp(0.42, 1.0, r), lerp(0.62, 0.32, r), lerp(1.0, 0.22, r)); U.uAppear.value = s.a; U.uTime.value = s.wall; U.uFeet.value = s.feet + (d.fade == null ? 0.04 : d.fade); U.uFade.value = 0.5 * sc; U.uHide.value = hide; U.uPlain.value = s.plain ? 1 : 0; U.uAlpha.value = s.plain ? 1 : 0.95; U.uGain.value = s.gain || 0.7;
       return { back: back, lift: lift * sc };
     };
     // after the figure has been placed: the small things laid over the motion (a bow, a look, a face)
@@ -1592,6 +1613,12 @@ HL.G3 = (function () {
     matron: Object.assign({}, NURSE, { h: 1.8, girth: 1.22, c: 1.0, base: { clip: 'Walk_Formal_Loop', rate: 1.25 }, atk: { clip: 'Punch_Cross', hit: 0.4 }, off: 'knock', top: NAVY, arms: { hi: NAVY, lo: WHITE }, skirt: { hem: 0.18, flare: 0.09, col: NAVY }, cape: { col: RED }, props: { L: 'keys' } })
   };
 
+  // secrets: no sign on the TV, only a camera finds them
+  const BLACK = [0.13, 0.13, 0.15];
+  DEF.visitor = { form: 'f', h: 1.72, c: 1.0, base: { clip: 'Idle_Loop', look: 1, face: { brow: -0.4 } }, rx: 'deadpan', top: BLACK, arms: { hi: BLACK, lo: BLACK }, skirt: { hem: 0.12, flare: 0.06, col: BLACK }, legs: BLACK, feet: BLACK, hat: { k: 'veil', col: [0.1, 0.1, 0.12] }, hair: 'long', hairCol: [0.1, 0.1, 0.1], skin: [0.88, 0.9, 0.88] };
+  DEF.orderly = Object.assign({}, DOCTOR, { c: 1.0, base: { clip: 'Idle_FoldArms_Loop', look: 1 }, rx: 'no', hair: 'buzz', hairCol: DARKH });
+  DEF.twin = Object.assign({}, DEF.hider, { c: 0.62, base: { clip: 'Idle_Loop', look: 1 }, rx: 'wave' });
+
   /* ---------- an instance for one subject: one figure or several ---------- */
   const pool = {};
   function make(sub) {
@@ -1608,12 +1635,12 @@ HL.G3 = (function () {
   const get = (sub) => { if (!st.ready) { if (!st.p && window.THREE) load().catch(() => {}); return null; } return sub.id in pool ? pool[sub.id] : (pool[sub.id] = make(sub)); };
   // the same figure for a photograph: drawn once, from where the TV's camera stood, as it was at that moment
   let snapR = null, snapS = null, snapC = null;
-  function snap(sub, cam, t, k) {
+  function snap(sub, cam, t, k, pos) {
     const fig = get(sub); if (!fig) return null;
     if (!snapR) { snapR = new T3.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); snapR.setPixelRatio(1); snapR.setSize(640, 480, false); snapR.setClearColor(0x000000, 0); snapS = new T3.Scene(); snapC = new T3.PerspectiveCamera(HL.GEO.fov * 180 / PI, HL.GEO.aspect, 0.2, 560); }
     while (snapS.children.length) snapS.remove(snapS.children[0]); snapS.add(fig.root); fig.root.visible = true;
     snapC.position.set(cam.eye[0], cam.eye[1], cam.eye[2]); snapC.lookAt(cam.tgt[0], cam.tgt[1], cam.tgt[2]);
-    fig.update({ pos: sub.pos(t), cam: cam.eye, t: t, wall: t, k: k, kind: 'idle', q: 0, dur: 5, a: 1, hostile: !!sub.atk });
+    fig.update({ pos: pos || sub.pos(t), cam: cam.eye, t: t, wall: t, k: k, kind: 'idle', q: 0, dur: 5, a: 1, hostile: !!sub.atk });
     snapR.render(snapS, snapC); return snapR.domElement;
   }
   // build a case's figures a few at a time before anyone photographs them, so the first reveal does not stall the ride
@@ -1637,7 +1664,7 @@ HL.Casting = (function () {
     const bot = el('div', 'position:absolute;left:0;right:0;bottom:0;padding:8px 10px max(10px,env(safe-area-inset-bottom));background:linear-gradient(rgba(11,14,18,0),#0b0e12 40%)');
     const row = el('div', 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center'), clips = el('div', 'display:none;max-height:34vh;overflow-y:auto;margin-top:8px;gap:6px;flex-wrap:wrap;justify-content:center;touch-action:pan-y'), msg = el('div', 'position:absolute;left:0;right:0;top:46%;text-align:center;font-size:15px;opacity:.8', 'FETCHING THE COMPANY…');
     bot.appendChild(row); bot.appendChild(clips); wrap.appendChild(bot); wrap.appendChild(msg); document.body.appendChild(wrap);
-    const B = { work: btn('AT WORK', 84), found: btn('PHOTOGRAPHED', 84), angry: btn('ATTACKS', 84), off: btn('DRIVEN OFF', 84), look: btn('GHOST', 70), more: btn('ALL MOTIONS', 84) }; Object.keys(B).forEach((k) => row.appendChild(B[k]));
+    const B = { work: btn('AT WORK', 84), found: btn('CAUGHT UNAWARE', 84), live: btn('SHOWS ITSELF', 84), angry: btn('ATTACKS', 84), off: btn('DRIVEN OFF', 84), look: btn('GHOST', 70), more: btn('ALL MOTIONS', 84) }; Object.keys(B).forEach((k) => row.appendChild(B[k]));
     const R = new T3.WebGLRenderer({ canvas: cv, antialias: true }), scene = new T3.Scene(), cam = new T3.PerspectiveCamera(30, 1, 0.05, 80); scene.background = new T3.Color(0x0b0e12);
     const floor = new T3.Mesh(new T3.CircleGeometry(2.6, 48), new T3.MeshBasicMaterial({ color: 0x161b22 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
     const ring = new T3.Mesh(new T3.RingGeometry(2.56, 2.6, 64), new T3.MeshBasicMaterial({ color: 0x2c3540 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
@@ -1651,10 +1678,10 @@ HL.Casting = (function () {
       S.key = k; S.fig = G.make({ id: 'cast_' + k, spr: k, atk: host(k) ? { t: 0 } : null }); scene.add(S.fig.root); S.clip = null; go('work');
       const one = d.multi ? null : d, b = one ? (typeof one.base === 'string' ? one.base : one.base && one.base.clip) : 'group';
       name.textContent = title(k); info.textContent = (S.i + 1) + ' / ' + keys.length + ' · ' + (one ? (one.form === 'f' ? 'woman' : 'man') + (one.kid ? ', child size' : '') : 'several figures') + ' · ' + String(b).replace(/_Loop|_/g, ' ').trim().toLowerCase() + (host(k) ? ' · hostile' : '');
-      B.angry.style.display = B.off.style.display = host(k) ? '' : 'none'; B.found.style.display = host(k) ? 'none' : '';
+      B.angry.style.display = B.off.style.display = host(k) ? '' : 'none'; B.found.style.display = B.live.style.display = host(k) ? 'none' : '';
     }
-    function go(m) { S.mode = m; S.t0 = performance.now() / 1000; if (m !== 'clip') S.clip = null; ['work', 'found', 'angry', 'off'].forEach((k) => hi(B[k], k === m)); Array.prototype.forEach.call(clips.children, (c) => hi(c, c.textContent === S.clipName && m === 'clip')); }
-    prev.onclick = () => pick(S.i - 1); next.onclick = () => pick(S.i + 1); B.work.onclick = () => go('work'); B.found.onclick = () => go('found'); B.angry.onclick = () => go('angry'); B.off.onclick = () => go('off');
+    function go(m) { S.mode = m; S.t0 = performance.now() / 1000; if (m !== 'clip') S.clip = null; ['work', 'found', 'live', 'angry', 'off'].forEach((k) => hi(B[k], k === m)); Array.prototype.forEach.call(clips.children, (c) => hi(c, c.textContent === S.clipName && m === 'clip')); }
+    prev.onclick = () => pick(S.i - 1); next.onclick = () => pick(S.i + 1); B.work.onclick = () => go('work'); B.found.onclick = () => go('found'); B.live.onclick = () => go('live'); B.angry.onclick = () => go('angry'); B.off.onclick = () => go('off');
     B.look.onclick = () => { S.plain = !S.plain; B.look.textContent = S.plain ? 'PLAIN' : 'GHOST'; };
     B.more.onclick = () => { const on = clips.style.display === 'none'; clips.style.display = on ? 'flex' : 'none'; hi(B.more, on); };
     // drag to turn, pinch or wheel to move closer
@@ -1670,6 +1697,7 @@ HL.Casting = (function () {
       cam.position.set(Math.sin(S.yaw) * Math.cos(S.pitch) * S.dist * wide, cy + Math.sin(S.pitch) * S.dist * wide, Math.cos(S.yaw) * Math.cos(S.pitch) * S.dist * wide); cam.lookAt(0, cy, 0);
       const s = { pos: [0, d.c, 0], cam: [cam.position.x, cam.position.y, cam.position.z], t: w, wall: w, k: 0, kind: 'idle', q: 0, dur: 5.8, a: 1, hostile: hz, plain: S.plain, gain: 1, clip: S.mode === 'clip' ? S.clip : null };
       if (S.mode === 'found') { s.kind = 'seen'; s.q = q; s.hostile = false; if (q > s.dur) go('work'); }
+      if (S.mode === 'live') { s.kind = 'live'; s.q = q; s.dur = 3.2; s.hostile = false; s.a = smooth(q / 0.9) * (1 - smooth((q - 2.5) / 0.7)); if (q > 3.5) go('work'); }
       if (S.mode === 'off') { s.kind = 'seen'; s.q = q; s.dur = 3.2; s.k = 0.6; s.a = 1 - smooth((q - 2.6) / 0.6); if (q > 3.6) go('work'); }
       if (S.mode === 'angry') { const T = S.t0 + 4.2; S.fig.figs.forEach((f) => { f.atkT = T; }); s.k = clamp(0.55 * smooth(q / 0.5) + 0.45 * smooth((q - 0.5) / 3.3), 0, 1); if (w >= T) { s.kind = 'strike'; s.q = w - T; s.k = 0.86; } if (w > T + 1.3) go('work'); } else S.fig.figs.forEach((f) => { f.atkT = -1e6; });
       S.fig.update(s); R.render(scene, cam);
@@ -2153,12 +2181,12 @@ HL.World = (function () {
   // a confirmed spirit, shown to the whole room: the phone's own painter on a card that faces the camera
   const RV = [];
   function revealCard(i) { if (!RV[i]) { const c = document.createElement('canvas'); c.width = c.height = 256; const tx = new T3.CanvasTexture(c), s = new T3.Sprite(new T3.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 5; RV[i] = { g: c.getContext('2d'), tx: tx, s: s }; } return RV[i]; }
-  function reveals(W, list, t, cam, wall) {
+  function reveals(W, list, t, cam, wall, route) {
     if (HL.G3) Object.keys(HL.G3.pool).forEach((k) => { const g = HL.G3.pool[k]; if (g) g.root.visible = false; });
     if (HL.G3 && HL.G3.st.ready && !W.warm) { W.warm = 1; let first = true; HL.G3.warm(HL.SUBJ, (f) => { W.scene.add(f.root); f.root.visible = false; if (first) { first = false; try { renderer.compile(W.scene, camera); } catch (e) {} } }); }
     for (let i = 0; i < 3; i++) {
       const q = list[i], R = q ? revealCard(i) : RV[i]; if (!R) continue; if (!q || q.a < 0.01) { R.s.visible = false; continue; }
-      const p = q.sub.pos(t), rad = q.sub.rad(), fig = HL.G3 ? HL.G3.get(q.sub) : null;
+      const p = HL.posNow(q.sub, route, t), rad = q.sub.rad(), fig = HL.G3 ? HL.G3.get(q.sub) : null;
       if (fig) { R.s.visible = false; if (fig.root.parent !== W.scene) W.scene.add(fig.root); fig.root.visible = true; fig.update({ pos: p, cam: cam.eye, t: q.pt, wall: wall, k: q.k, kind: q.kind, q: q.dt, dur: q.dur, a: q.a, hostile: !!q.sub.atk }); continue; } R.g.clearRect(0, 0, 256, 256); HL.Spirits.draw(R.g, q.sub, 128, 128, 88, { m: 1, rx: q.rx || 0, t: q.pt, k: q.k, n: HL.groupN() }); R.tx.needsUpdate = true;
       if (R.s.parent !== W.scene) W.scene.add(R.s); R.s.visible = true; R.s.position.set(p[0], p[1], p[2]); R.s.scale.setScalar(2.909 * rad * (q.z || 1)); R.s.material.opacity = q.a; const c = q.tint || [0.92, 0.92, 0.92]; R.s.material.color.setRGB(c[0], c[1], c[2]);
     }
@@ -2187,7 +2215,7 @@ HL.World = (function () {
       v.update(t, m, cam, wall, st);
     }
     for (let i = 0; i < W.anim.length; i++) W.anim[i](wall, t, cam);
-    reveals(W, st.reveal || [], t, cam, wall);
+    reveals(W, st.reveal || [], t, cam, wall, route);
     renderer.setRenderTarget(post.scene); renderer.render(W.scene, camera);
     post.bright.uniforms.tD.value = post.scene.texture; pass(post.bright, post.a);
     post.blur.uniforms.tD.value = post.a.texture; post.blur.uniforms.uDir.value.set(1 / 160, 0); pass(post.blur, post.b);
@@ -2198,7 +2226,7 @@ HL.World = (function () {
     u.tD.value = post.scene.texture; u.tG.value = post.a.texture; u.uTime.value = wall; u.uFlash.value = fl; u.uGlow.value = W.glowK || 1;
     u.uLo.value.set(W.lo[0], W.lo[1], W.lo[2]); u.uHi.value.set(W.hi[0], W.hi[1], W.hi[2]); u.uSat.value = W.sat == null ? 1 : W.sat;
     u.uShake.value.set(Math.sin(wall * 91) * sh * 0.014, Math.sin(wall * 113 + 1) * sh * 0.018); u.uHit.value = st.hit || 0; u.uDim.value = 0.93 * (st.dark || 0);
-    pass(post.fin, null); portrait(W, st.reveal || []);
+    pass(post.fin, null);
     return { cam: cam, tun: env.tun || 0, lake: env.lake || 0, best: best, bm: bm };
   }
   return { init: init, render: render, register: (n, fn) => { builders[n] = fn; }, camera: () => camera };
@@ -3632,7 +3660,7 @@ HL.TV = (function () {
   }
   function board() {
     const b = $('board'), ps = players().filter((p) => Object.keys(p.bests).length), route = S.route || 1, keys = {}, spirits = [], lights = []; b.textContent = '';
-    HL.onRoute(route, true).forEach((s) => { if (keys[s.key]) return; keys[s.key] = 1; (s.cls === 'T' ? spirits : lights).push(s); });
+    HL.onRoute(route, true, (s) => players().some((p) => p.bests[s.key])).forEach((s) => { if (keys[s.key]) return; keys[s.key] = 1; (s.cls === 'T' ? spirits : lights).push(s); });
     b.appendChild(el('div', 'bt', NUM(HL.CASE.id) + ' · ' + HL.NAME.toUpperCase() + ' · ' + HL.ROUTES[route].toUpperCase() + (S.hits ? ' · STRUCK ' + S.hits + (S.hits === 1 ? ' TIME' : ' TIMES') + ' (−' + (S.hits * HL.PEN) + ' EACH)' : '')));
     const pr = el('div', 'bp');
     if (!ps.length) pr.appendChild(el('span', 'none', 'No camera was linked for this run. Each phone keeps its own report in its album.'));
@@ -3693,17 +3721,18 @@ HL.TV = (function () {
     }
     toast(pl.name + ' · ' + sub.name.toUpperCase() + ' · ' + grade + ' · ' + pts.toLocaleString(), spirit ? 'g' + grade : 'minor'); if (snd) snd.develop(grade, spirit);
     if (!spirit) return;
-    reveal(sub.id, sub.atk ? 3.2 : 5.8, 'seen');                      // the whole room sees what the camera found
+    const unaware = HL.candid(sub, S.t), late = !sub.atk && !unaware && !sub.secret;   // caught before it showed itself, or after
+    reveal(sub.id, sub.atk ? 3.2 : late ? 2.4 : HL.REACT + 0.6, late ? 'late' : 'seen'); if (late) S.reacted[sub.id] = 1;
+    if (unaware || sub.secret) setTimeout(() => { if (S.phase === 'run') toast(sub.secret ? 'A SECRET · ONLY THE CAMERA SAW IT' : 'CAUGHT UNAWARE', 'gS'); }, sub.atk ? 1500 : 650);
     if (!sub.group) S.seen[sub.key] = 1;
     if (sub.sets && !S[sub.sets]) { S[sub.sets] = 1; setCap(sub.omen || OMEN[sub.sets]); if (snd) snd.consequence(); }
     // a hostile one, caught before it could strike: the flash drives it off
     if (sub.atk) { if (S.t < sub.atk.t && S.repel[sub.id] == null && !S.struck[sub.id]) { S.repel[sub.id] = S.t; S.reacted[sub.id] = 1; net.send({ k: 'repel', id: sub.id, t0: S.t, run: S.run, by: pl.pid }); setTimeout(() => toast('DRIVEN OFF', 'gS'), 700); if (snd) snd.repel(); sendState(); } return; }
     // it answers the first flash that finds it, once a run
     const busy = S.react && HL.rxEnv(S.t - S.react.t0) > 0;
-    if (!S.reacted[sub.id] && !busy && HL.mOf(sub, S.t) > 0.3) {
+    if (!late && !S.reacted[sub.id] && !busy && HL.mOf(sub, S.t) > 0.3) {
       S.reacted[sub.id] = 1; S.react = { id: sub.id, t0: S.t }; net.send({ k: 'react', id: sub.id, t0: S.t, run: S.run, by: pl.pid });
       const pr = HL.project(HL.camAt(S.route, S.t), sub.pos(S.t)); if (snd) snd.react(pr ? clamp((pr.u - 0.5) * 1.9, -1, 1) : 0);
-      setTimeout(() => { if (S.phase === 'run') toast('SOMETHING SAW THE FLASH', 'omen'); }, 900);
     }
   }
   function onData(d) {
@@ -3725,12 +3754,19 @@ HL.TV = (function () {
     }
   }
 
-  function revealNow(t, riding) {
+  function revealNow(t, riding, route) {
     const w = performance.now() / 1000, out = []; S.reveal = S.reveal.filter((r) => w - r.w0 < r.dur);
     S.reveal.forEach((r) => {
       const sub = HL.byId[r.id]; if (!sub) return; const dt = w - r.w0, ks = sub.mv ? sub.mv[S.run & 1] : sub.m, a0 = ks[0][0], b0 = ks[ks.length - 1][0];
-      out.push({ sub: sub, a: (r.kind === 'strike' ? 0.9 : 1) * smooth(dt / (r.kind === 'seen' ? 0.3 : 0.07)) * (1 - smooth((dt - (r.dur - 0.5)) / 0.5)), k: r.kind === 'strike' ? 0.86 : b0 - a0 > 1e5 ? 0.5 : clamp((t - a0) / (b0 - a0), 0, 1), rx: r.kind === 'seen' ? 1 - 0.6 * smooth(dt / 1.2) : 0, kind: r.kind, dt: dt, dur: r.dur, z: r.kind === 'strike' ? 1.15 : 1, tint: r.kind === 'strike' ? [0.78, 0.5, 0.46] : null, pt: riding ? t : w });
+      out.push({ sub: sub, a: (r.kind === 'strike' ? 0.9 : 1) * smooth(dt / (r.kind === 'seen' ? 0.3 : r.kind === 'late' ? 0.01 : 0.07)) * (1 - smooth((dt - (r.dur - 0.5)) / 0.5)), k: r.kind === 'strike' ? 0.86 : b0 - a0 > 1e5 ? 0.5 : clamp((t - a0) / (b0 - a0), 0, 1), rx: r.kind === 'seen' ? 1 - 0.6 * smooth(dt / 1.2) : 0, kind: r.kind, dt: dt, dur: r.dur, z: r.kind === 'strike' ? 1.15 : 1, tint: r.kind === 'strike' ? [0.78, 0.5, 0.46] : null, pt: riding ? t : w });
     });
+    // the ones nobody has photographed show themselves in their own time: too late to catch them unaware, not too late to see them
+    if (S.phase === 'run' || S.dbg) for (let i = 0; i < HL.SUBJ.length && out.length < 3; i++) {
+      const sub = HL.SUBJ[i]; if (sub.cls !== 'T' || sub.secret || !HL.applies(sub, route)) continue;
+      const ks = sub.mv ? sub.mv[S.run & 1] : sub.m, a0 = ks[0][0], b0 = ks[ks.length - 1][0], ph = HL.phaseT(sub);
+      if (t < ph || t > b0 || S.reacted[sub.id] || S.seen[sub.key] || S.repel[sub.id] != null || S.struck[sub.id] || S.reveal.some((r) => r.id === sub.id)) continue;
+      out.push({ sub: sub, a: smooth((t - ph) / (sub.atk ? 0.6 : 0.9)) * (1 - smooth((t - (b0 - 0.7)) / 0.7)), k: clamp((t - a0) / (b0 - a0), 0, 1), rx: 0, kind: 'live', dt: t - ph, dur: b0 - ph, z: 1, tint: null, pt: t });
+    }
     return out;
   }
 
@@ -3748,7 +3784,7 @@ HL.TV = (function () {
     HL.ctx({ run: riding ? S.run : 0, aboard: S.aboard, follow: S.follow, react: riding ? S.react : null, seen: seenN(), repel: riding ? S.repel : {} });
     // things that go bang (scares), and hostile spirits nobody photographed in time
     let shake = S.hitFx, dark = 0, near = 0;                           // near: an unconfirmed spirit is on this screen right now, and the lantern knows
-    if (S.phase === 'run') { const cm = HL.camAt(route, t); for (let i = 0; i < HL.SUBJ.length; i++) { const sub = HL.SUBJ[i]; if (sub.cls !== 'T' || S.seen[sub.key] || S.repel[sub.id] != null || S.struck[sub.id] || !HL.applies(sub, route)) continue; const m = HL.mNow(sub, route, t); if (m > near) { const pr = HL.project(cm, sub.pos(t)); if (pr && pr.u > -0.05 && pr.u < 1.05) near = m; } } }
+    if (S.phase === 'run') { const cm = HL.camAt(route, t); for (let i = 0; i < HL.SUBJ.length; i++) { const sub = HL.SUBJ[i]; if (sub.cls !== 'T' || sub.secret || S.seen[sub.key] || S.repel[sub.id] != null || S.struck[sub.id] || !HL.applies(sub, route)) continue; const m = HL.mNow(sub, route, t); if (m > near) { const pr = HL.project(cm, sub.pos(t)); if (pr && pr.u > -0.05 && pr.u < 1.05) near = m; } } }
     if (riding) for (let i = 0; i < HL.SUBJ.length; i++) {
       const sub = HL.SUBJ[i], sc = sub.scare, ak = sub.atk; if (!(sc || ak) || !HL.applies(sub, route)) continue;
       if (sc && t >= sc.t && t < sc.t + 2) {
@@ -3757,7 +3793,7 @@ HL.TV = (function () {
       }
       if (ak && S.phase === 'run' && t >= ak.t && t < ak.t + 1.5 && S.repel[sub.id] == null && !S.struck[sub.id]) strike(sub);
     }
-    const info = HL.World.render(t, route, wall, { route: S.route, run: S.phase === 'run', tally: tally(), flash: S.flash, omen: Math.max(S.react && riding ? HL.rxEnv(t - S.react.t0) : 0, 0.55 * near), shake: shake, dark: dark, hit: S.hitFx, repel: S.repel, struck: S.struck, reveal: revealNow(t, riding) });
+    const info = HL.World.render(t, route, wall, { route: S.route, run: S.phase === 'run', tally: tally(), flash: S.flash, omen: Math.max(S.react && riding ? HL.rxEnv(t - S.react.t0) : 0, 0.55 * near), shake: shake, dark: dark, hit: S.hitFx, repel: S.repel, struck: S.struck, reveal: revealNow(t, riding, route) });
     strip(); captions(t, route); forkUI(t); gallery(now);
     if (now - lastHud > 200) { hud(t); lastHud = now; }
     if (snd && now - lastSnd > 45) { lastSnd = now; snd.tick({ t: t, route: route, phase: S.dbg ? 'run' : S.phase, wall: snd.ctx.currentTime, cam: info.cam, tun: info.tun, lake: info.lake }); }
@@ -3854,8 +3890,9 @@ HL.Cam = (function () {
       if (sub.cls === 'vote') { if (t >= VOTE.open && t <= VOTE.close && inF) { const d = Math.hypot(fx - 0.5, fy - 0.5); if (d < vd) { vd = d; vote = sub.side; } } continue; }
       if (sub.cls === 'x') { if (inF) debunk = sub; continue; }
       const prov = !lobby && !!st.react && sub.cls === 'T' && !sub.atk && (!HL.CTX.react || HL.CTX.react.id === sub.id);
-      const nerve = sub.atk && t < sub.atk.t && P.repel[sub.id] == null ? clamp(1 - (sub.atk.t - t) / 2.5, 0, 1) : 0;      // the later you leave it, the more it is worth
-      const g = HL.grade(sub.val() || 1000, o.m, fx, fy, rf, prov, nerve); if (g) list.push({ sub: sub, m: o.m, g: g, fx: fx, fy: fy, rf: rf, prov: prov });
+      const cand = !lobby && HL.candid(sub, t) && P.repel[sub.id] == null;                                                 // before it has shown itself: worth the most
+      const nerve = !cand && sub.atk && t < sub.atk.t && P.repel[sub.id] == null ? 0.5 * clamp(1 - (sub.atk.t - t) / 2.5, 0, 1) : 0;   // once it is coming, the later you leave it the more it is worth
+      const g = HL.grade(sub.val() || 1000, cand ? Math.max(o.m, 1) : o.m, fx, fy, rf, prov, nerve, cand); if (g) list.push({ sub: sub, m: o.m, g: g, fx: fx, fy: fy, rf: rf, prov: prov, cand: cand });
     }
     list.sort((a, b) => (b.sub.cls === 'T') - (a.sub.cls === 'T') || b.g.total - a.g.total);       // a spirit outranks a light
     return { list: list, vote: vote, debunk: debunk, drawn: drawn, t: t, route: route, lobby: lobby };
@@ -3863,7 +3900,7 @@ HL.Cam = (function () {
   // into the photograph: the modelled figure where there is one (and once three.js has arrived), the painted one otherwise
   function paint(g, drawn, W, H, t, route) {
     drawn.forEach((d) => {
-      try { if (HL.G3 && window.THREE && route != null && HL.G3.DEF[d.sub.spr]) { const cam = HL.camAt(route, t), pr = HL.project(cam, d.sub.pos(t)), cv = pr && HL.G3.snap(d.sub, cam, t, d.k); if (cv) { const s = d.sub.rad() * pr.k * 480 * 1.9, S = d.rf * H * 1.9; g.globalAlpha = clamp(d.m, 0, 1); g.drawImage(cv, pr.u * 640 - s, pr.v * 480 - s, s * 2, s * 2, d.fx * W - S, d.fy * H - S, S * 2, S * 2); g.globalAlpha = 1; return; } } } catch (e) { P.err3 = String(e); }
+      try { if (HL.G3 && window.THREE && route != null && HL.G3.DEF[d.sub.spr]) { const cam = HL.camAt(route, t), pp = HL.posNow(d.sub, route, t), pr = HL.project(cam, pp), cv = pr && HL.G3.snap(d.sub, cam, t, d.k, pp); if (cv) { const s = d.sub.rad() * pr.k * 480 * 1.9, S = d.rf * H * 1.9; g.globalAlpha = clamp(d.m, 0, 1); g.drawImage(cv, pr.u * 640 - s, pr.v * 480 - s, s * 2, s * 2, d.fx * W - S, d.fy * H - S, S * 2, S * 2); g.globalAlpha = 1; return; } } } catch (e) { P.err3 = String(e); }
       HL.Spirits.draw(g, d.sub, d.fx * W, d.fy * H, d.rf * H, { m: d.m, rx: d.rx, t: t, k: d.k, n: HL.groupN() });
     });
   }
@@ -3917,6 +3954,7 @@ HL.Cam = (function () {
     if (locked && tr && tr.r.ok && P.st) {
       const t = P.st.level === 1 ? tNow(now) : 0, ev = evaluate(tr.r.H, P.st, { x: c.x * tr.sc, y: c.y * tr.sc, w: c.w * tr.sc, h: c.h * tr.sc }, t);
       P.seeing = ev.drawn.length;
+      ev.drawn.forEach((d) => { if (d.sub.secret && d.m > 0.2 && !P.album[d.sub.key]) HL.Spirits.draw(g, d.sub, d.fx * W, d.fy * H, d.rf * H, { m: d.m * 0.75, rx: 0, t: t, k: 0, n: 0 }); });   // a secret is the one thing the window shows that the TV does not
       ev.drawn.forEach((d) => { const sc = d.sub.scare; if (sc && t >= sc.t && t < sc.t + 0.7 && d.fx > 0 && d.fx < 1 && d.fy > 0 && d.fy < 1 && !P.scared[d.sub.id]) { P.scared[d.sub.id] = 1; sndScare(); buzz([70, 30, 140]); } });
     }
     g.lineWidth = 2; g.strokeStyle = locked ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.4)';
@@ -3987,15 +4025,15 @@ HL.Cam = (function () {
       if (res.vote) { sndGood(2); stamp(HL.ROUTES[res.vote].split(' ')[0].toUpperCase(), net.up() ? 'Vote sent' : 'No link to the TV: use ← → there', ''); lastCard('Vote: ' + HL.ROUTES[res.vote], net.up() ? 'Your vote is in.' : 'This camera is not linked to the TV, so the vote could not travel.', null); net.send({ k: 'flash', p: P.me }); return; }
       net.send({ k: 'flash', p: P.me });
       if (ev.debunk) { sndDebunk(); stamp('DEBUNKED', ev.debunk.debunk, 'bad'); lastCard('Debunked', ev.debunk.debunk + ' The flash is recharging.', null); return; }
-      const warm = HL.visible(ev.route, ev.t).some((v) => v.sub.cls === 'T' && v.m > 0.3 && v.u > 0 && v.u < 1 && v.v > 0 && v.v < 1);
+      const warm = HL.visible(ev.route, ev.t).some((v) => v.sub.cls === 'T' && !v.sub.secret && v.m > 0.3 && v.u > 0 && v.u < 1 && v.v > 0 && v.v < 1);
       sndBad(); stamp(warm ? 'MISSED' : 'NOTHING', warm ? 'It is somewhere else on the TV' : 'An empty plate', 'bad'); lastCard(warm ? 'Missed it' : 'Nothing on the plate', warm ? 'Something is on the TV right now, but not where you aimed. Look for what it is disturbing.' : 'Nothing was there when the shutter fell. Watch the TV: when the lantern gutters, look for what moves, then aim.', null); return;
     }
     const bonus = Math.round(ev.list.slice(1).reduce((a, o) => a + o.g.total * 0.2, 0)), pts = top.g.total + bonus, key = top.sub.key, old = P.album[key], better = !old || pts > old.pts, spirit = top.sub.cls === 'T';
     const repelled = !!top.sub.atk && t < top.sub.atk.t && P.repel[top.sub.id] == null && net.up(); if (repelled) P.repel[top.sub.id] = t;
     if (better) { P.album[key] = { pts: pts, grade: top.g.grade, img: pic.toDataURL('image/jpeg', 0.72), name: top.sub.name, id: top.sub.id }; retotal(); }
     sndGood(spirit ? (top.g.grade === 'S' ? 5 : top.g.grade === 'A' ? 4 : 3) : 1); buzz(spirit ? [20, 40, 60] : 20);
-    stamp(top.g.grade, '0', 'g' + top.g.grade + (spirit ? '' : ' minor')); countUp(pts, repelled ? ' · DRIVEN OFF' : top.prov ? ' · PROVOKED' : '');
-    lastCard(top.sub.name + ' · ' + top.g.grade + ' · ' + pts.toLocaleString(), (spirit ? '' : 'A light anyone could see. ') + (repelled ? 'The flash drove it off. ' : top.sub.atk && t < top.sub.atk.t && !net.up() ? 'No link to the TV, so it could not be driven off. ' : '') + (better ? (old ? 'New best. ' : 'On file. ') : 'Kept the earlier ' + old.pts.toLocaleString() + '. ') + advice(top.g) + (bonus ? ' +' + bonus + ' for company in frame.' : ''), top.g);
+    stamp(top.g.grade, '0', 'g' + top.g.grade + (spirit ? '' : ' minor')); countUp(pts, top.sub.secret ? ' · A SECRET' : repelled ? ' · DRIVEN OFF' : top.cand ? ' · CAUGHT UNAWARE' : top.prov ? ' · PROVOKED' : '');
+    lastCard(top.sub.name + ' · ' + top.g.grade + ' · ' + pts.toLocaleString(), (spirit ? (top.sub.secret ? 'Nothing on the TV gave this one away. ' : top.cand ? 'Caught unaware, before it showed itself. ' : top.prov ? '' : 'It had already shown itself. ') : 'A light anyone could see. ') + (repelled ? 'The flash drove it off. ' : top.sub.atk && t < top.sub.atk.t && !net.up() ? 'No link to the TV, so it could not be driven off. ' : '') + (better ? (old ? 'New best. ' : 'On file. ') : 'Kept the earlier ' + old.pts.toLocaleString() + '. ') + advice(top.g) + (bonus ? ' +' + bonus + ' for company in frame.' : ''), top.g);
     strip();
     sendBests({ id: top.sub.id, key: key, pts: pts, grade: top.g.grade, img: small(), tick: r.state.tick, best: better, spirit: spirit });
   }
@@ -4008,7 +4046,7 @@ HL.Cam = (function () {
   }
 
   /* ---------- album ---------- */
-  const roster = () => { if (P.st && P.st.level === 1) setCtx(P.st); return P.run == null ? [] : HL.onRoute(P.route); };
+  const roster = () => { if (P.st && P.st.level === 1) setCtx(P.st); return P.run == null ? [] : HL.onRoute(P.route, false, (s) => !!P.album[s.key]); };
   function strip() {
     const s = $('strip'); s.textContent = '';
     Object.keys(P.album).slice(-9).reverse().forEach((k) => { const a = P.album[k], c = el('div', 'slot got'), im = el('img'); im.src = a.img; im.alt = a.name; c.appendChild(im); c.appendChild(el('b', null, a.grade)); s.appendChild(c); });
