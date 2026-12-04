@@ -269,7 +269,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <div class="aim"><i></i>WHO IS BREATHING HERE?</div>
         <div class="join">
           <canvas id="qr" width="120" height="120"></canvas>
-          <div><b>CAMERAS</b><span>Open this page on each phone and aim its camera at this screen. Spirits never show here, only what they disturb. Watch this screen, then find them through the phone. Someone is breathing beside the lamp.</span><span id="qrUrl"></span></div>
+          <div><b>CAMERAS</b><span>Open this page on each phone and aim its camera at this screen. Nobody can see a spirit until it is photographed: not here, not through a phone. When the lantern on the trolley gutters, one is near: find what it disturbs on this screen, photograph that spot, and the spirit appears here for everyone. Someone is breathing beside the lamp.</span><span id="qrUrl"></span></div>
         </div>
         <div class="keys">Sound up: loud things are lures · F full screen · M mute · ← → set the points · ESC platform · <a href="#cam">use this screen as a camera</a></div>
       </div>
@@ -299,7 +299,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <ol>
         <li>Put this same page on the TV from a computer, with the sound up.</li>
         <li>Start the camera here and aim at the TV. Keep its white frame inside the small map.</li>
-        <li>Spirits never show on the TV, only what they disturb: breath, dust, a lamp nobody holds. Watch the TV, then look through this window to find them.</li>
+        <li>You cannot see a spirit, here or on the TV, until it is photographed. When the lantern on the TV gutters, one is near. Find what it disturbs (breath, dust, a chair that moves), aim at that spot and shoot. A hit shows the spirit on the TV for everyone.</li>
       </ol>
       <button id="camGo" type="button">START CAMERA</button>
       <p id="camNote"></p>
@@ -638,7 +638,7 @@ var HL = (function () {
     ctx: ctx, CTX: CTX, REACT: REACT, rxEnv: rxEnv, REUNION_MAX: REUNION_MAX, groupN: groupN, lanternArc: lanternArc, lampsArc: lampsArc, trainD: trainD, deepSide: deepSide, mmss: mmss, hint: hint,
     CASES: CASES, addCase: addCase, use: use, makePath: makePath, win: win, steady: steady, odd: odd, PEN: 300 };
   addCase(1, { NAME: 'Wren Hollow', TITLE: 'THE BRANCH LINE', BLURB: 'A closed railway at night. Quiet. Watch what moves.', ROUTES: ['', 'Tunnel road', 'Trestle road'], PATH: PATH, SD: SD, END: END, yAt: wrenY, eyeH: 2.1, SUBJ: WSUBJ, forkLook: () => at(1, GANTRY, 0, 3.6),
-    CAPS: [[1, 'WREN HOLLOW BRANCH · CLOSED 1962'], [6.5, 'THEY DO NOT SHOW ON THIS SCREEN · WATCH WHAT THEY DISTURB'], [54, 'LEVEL CROSSING'], [75, 'WREN HOLLOW HALT'], [97, 'POINTS AHEAD'], [121, 'BLACKWATER TUNNEL', 1], [121, 'THE MERE TRESTLE', 2], [197, 'END OF THE LINE']] });
+    CAPS: [[1, 'WREN HOLLOW BRANCH · CLOSED 1962'], [6.5, 'WHEN YOUR LANTERN GUTTERS, ONE IS NEAR · PHOTOGRAPH WHAT IT DISTURBS'], [54, 'LEVEL CROSSING'], [75, 'WREN HOLLOW HALT'], [97, 'POINTS AHEAD'], [121, 'BLACKWATER TUNNEL', 1], [121, 'THE MERE TRESTLE', 2], [197, 'END OF THE LINE']] });
   use(1);
   return api;
 })();
@@ -717,7 +717,7 @@ if (typeof module !== 'undefined') module.exports = HL;
 
   HL.addCase(2, { NAME: 'Harrow Green', TITLE: 'MAY EVE', BLURB: 'A village on its feast night. Loud. Most of what jumps at you is nothing.', ROUTES: ['', 'Orchard road', 'Church path'],
     PATH: P.PATH, SD: SD, END: END, GATE: GATE, EFF: EFF, HILL: HILL, yAt: (route, s) => HILL(HL.xz(route, s)[1]), eyeH: 2.1, SUBJ: SUBJ, forkLook: () => at(1, GATE, 0, 2.6),
-    CAPS: [[1, 'HARROW GREEN · MAY EVE'], [6.5, 'NOT EVERYTHING THAT JUMPS IS A SPIRIT'], [26, 'THE GREEN MAN'], [54, 'THE GREEN'], [75, 'THE VILLAGE HALL'], [97, 'THE LYCHGATE'], [121, 'ORCHARD ROAD', 1], [121, 'CHURCH PATH', 2], [150, 'THE DRUMS HAVE STARTED'], [190, 'THE HILL']] });
+    CAPS: [[1, 'HARROW GREEN · MAY EVE'], [6.5, 'THE LANTERN GUTTERS FOR SPIRITS · NOT FOR CATS'], [26, 'THE GREEN MAN'], [54, 'THE GREEN'], [75, 'THE VILLAGE HALL'], [97, 'THE LYCHGATE'], [121, 'ORCHARD ROAD', 1], [121, 'CHURCH PATH', 2], [150, 'THE DRUMS HAVE STARTED'], [190, 'THE HILL']] });
   HL.use(1);
 })();
 
@@ -802,7 +802,7 @@ if (typeof module !== 'undefined') module.exports = HL;
 
   HL.addCase(3, { NAME: 'Fenmoor General', TITLE: 'NIGHT SHIFT', BLURB: 'An abandoned hospital. Some of them attack. Photograph those before they reach you.', ROUTES: ['', 'Basement', 'Old wing'],
     PATH: P.PATH, SD: SD, END: END, LIFT: LIFT, HW: HW, ROOMS: ROOMS, eyeH: 1.72, SUBJ: SUBJ, forkLook: () => at(1, LIFT, 0, 2.3),
-    CAPS: [[1, 'FENMOOR GENERAL · BUILT OVER THE FEN, 1911 · CLOSED 1989'], [6.5, 'FOLLOW THE LINE ON THE FLOOR'], [17, 'SOME HERE ARE NOT FRIENDLY · PHOTOGRAPH THEM BEFORE THEY REACH YOU'], [54, 'KITCHENS'], [75, 'CHILDREN\'S WARD'], [97, 'THE LIFTS'], [121, 'BASEMENT · BOILERS · HYDROTHERAPY · MORTUARY', 1], [121, 'OLD WING · X-RAY · THEATRE · WARD 7', 2], [193, 'THE DAY ROOM']] });
+    CAPS: [[1, 'FENMOOR GENERAL · BUILT OVER THE FEN, 1911 · CLOSED 1989'], [6.5, 'WHEN YOUR LANTERN GUTTERS, ONE IS NEAR · PHOTOGRAPH WHAT IT DISTURBS'], [17, 'SOME HERE ARE NOT FRIENDLY · PHOTOGRAPH THEM BEFORE THEY REACH YOU'], [54, 'KITCHENS'], [75, 'CHILDREN\'S WARD'], [97, 'THE LIFTS'], [121, 'BASEMENT · BOILERS · HYDROTHERAPY · MORTUARY', 1], [121, 'OLD WING · X-RAY · THEATRE · WARD 7', 2], [193, 'THE DAY ROOM']] });
   HL.use(1);
 })();
 
@@ -1696,6 +1696,16 @@ HL.World = (function () {
     return { tun: tun, lake: lake };
   }
   // route: -1 platform, 0..2. st: {route, run, tally, flash, omen, shake, hit, repel, struck}. HL.use() and HL.ctx() must already hold this frame's state.
+  // a confirmed spirit, shown to the whole room: the phone's own painter on a card that faces the camera
+  const RV = [];
+  function revealCard(i) { if (!RV[i]) { const c = document.createElement('canvas'); c.width = c.height = 256; const tx = new T3.CanvasTexture(c), s = new T3.Sprite(new T3.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 5; RV[i] = { g: c.getContext('2d'), tx: tx, s: s }; } return RV[i]; }
+  function reveals(W, list, t) {
+    for (let i = 0; i < 3; i++) {
+      const q = list[i], R = q ? revealCard(i) : RV[i]; if (!R) continue; if (!q || q.a < 0.01) { R.s.visible = false; continue; }
+      const p = q.sub.pos(t), rad = q.sub.rad(); R.g.clearRect(0, 0, 256, 256); HL.Spirits.draw(R.g, q.sub, 128, 128, 88, { m: 1, rx: q.rx || 0, t: q.pt, k: q.k, n: HL.groupN() }); R.tx.needsUpdate = true;
+      if (R.s.parent !== W.scene) W.scene.add(R.s); R.s.visible = true; R.s.position.set(p[0], p[1], p[2]); R.s.scale.setScalar(2.909 * rad * (q.z || 1)); R.s.material.opacity = q.a; const c = q.tint || [0.92, 0.92, 0.92]; R.s.material.color.setRGB(c[0], c[1], c[2]);
+    }
+  }
   function render(t, route, wall, st) {
     const W = ensure(HL.CASE.id), cam = HL.camAt(route, t);
     camera.position.set(cam.eye[0], cam.eye[1], cam.eye[2]); camera.lookAt(cam.tgt[0], cam.tgt[1], cam.tgt[2]);
@@ -1708,6 +1718,7 @@ HL.World = (function () {
       v.update(t, m, cam, wall, st);
     }
     for (let i = 0; i < W.anim.length; i++) W.anim[i](wall, t, cam);
+    reveals(W, st.reveal || [], t);
     renderer.setRenderTarget(post.scene); renderer.render(W.scene, camera);
     post.bright.uniforms.tD.value = post.scene.texture; pass(post.bright, post.a);
     post.blur.uniforms.tD.value = post.a.texture; post.blur.uniforms.uDir.value.set(1 / 160, 0); pass(post.blur, post.b);
@@ -1762,7 +1773,7 @@ HL.FX = (function () {
     const sub = S[id], sets = (offs || [[0, 0, 0]]).map(() => [0, 1, 2].map(() => puff(0xcfe2f4, 0.3)));
     V(id, (t, m, cam, wall) => {
       const c = sub.pos(t);
-      sets.forEach((sp, k) => { const o = (offs || [[0, 0, 0]])[k]; sp.forEach((p, i) => { const ph = (wall * 0.5 + i / 3 + k * 0.37) % 1; p.position.set(c[0] + o[0] + 0.16 * ph, c[1] + o[1] + dy + 0.42 * ph, c[2] + o[2]); p.scale.setScalar(0.16 + 0.55 * ph); p.material.opacity = m * Math.sin(Math.PI * ph) * 0.5; }); });
+      sets.forEach((sp, k) => { const o = (offs || [[0, 0, 0]])[k]; sp.forEach((p, i) => { const ph = (wall * 0.5 + i / 3 + k * 0.37) % 1; p.position.set(c[0] + o[0] + 0.16 * ph, c[1] + o[1] + dy + 0.42 * ph, c[2] + o[2]); p.scale.setScalar(0.2 + 0.7 * ph); p.material.opacity = m * Math.sin(Math.PI * ph) * 0.8; }); });
     });
   }
   function falling(id, n, color, top, drop, spread) {
@@ -1810,7 +1821,7 @@ HL.FX = (function () {
     // the late passenger: the far lamp gutters, her case slides, breath at head height
     (function () {
       const b = [0, 1, 2].map(() => puff(0xcfe2f4, 0.3));
-      V('passenger', (t, m, cam, wall) => { const c = S.passenger.pos(t); K.refs.gutter = m > 0.08; K.refs.suit.position.x = K.refs.suit.userData.x + 0.55 * smooth((t - 85.2) / 2.2) * (t < 100 ? 1 : 0); b.forEach((p, i) => { const ph = (wall * 0.5 + i / 3) % 1; p.position.set(c[0] + 0.16 * ph, c[1] + 0.5 + 0.42 * ph, c[2]); p.scale.setScalar(0.16 + 0.55 * ph); p.material.opacity = m * Math.sin(Math.PI * ph) * 0.5; }); });
+      V('passenger', (t, m, cam, wall) => { const c = S.passenger.pos(t); K.refs.gutter = m > 0.08; K.refs.suit.position.x = K.refs.suit.userData.x + 0.55 * smooth((t - 85.2) / 2.2) * (t < 100 ? 1 : 0); b.forEach((p, i) => { const ph = (wall * 0.5 + i / 3) % 1; p.position.set(c[0] + 0.16 * ph, c[1] + 0.5 + 0.42 * ph, c[2]); p.scale.setScalar(0.2 + 0.7 * ph); p.material.opacity = m * Math.sin(Math.PI * ph) * 0.8; }); });
     })();
     // the lampman: a dead lantern on the gantry starts to swing
     (function () {
@@ -2046,11 +2057,11 @@ HL.Art = (function () {
 
     /* ---------- signs: what a spirit does to the world ---------- */
     A.puff = (color, size, additive) => { const s = new T3.Sprite(new T3.SpriteMaterial({ map: A.soft, color: color, transparent: true, opacity: 0, depthWrite: false, fog: !additive, blending: additive ? T3.AdditiveBlending : T3.NormalBlending })); s.scale.set(size, size, 1); return add(s); };
-    A.breath = (id, dy, off) => { const sub = HL.byId[id], sp = [0, 1, 2].map(() => A.puff(0xcfe2f4, 0.3)), o = off || [0, 0, 0]; V(id, (t, m, cam, wall) => { const c = sub.pos(t); sp.forEach((p, i) => { const ph = (wall * 0.5 + i / 3) % 1; p.position.set(c[0] + o[0] + 0.16 * ph, c[1] + o[1] + (dy == null ? 0.5 : dy) + 0.42 * ph, c[2] + o[2]); p.scale.setScalar(0.16 + 0.55 * ph); p.material.opacity = m * Math.sin(Math.PI * ph) * 0.5; }); }); };
+    A.breath = (id, dy, off) => { const sub = HL.byId[id], sp = [0, 1, 2].map(() => A.puff(0xcfe2f4, 0.3)), o = off || [0, 0, 0]; V(id, (t, m, cam, wall) => { const c = sub.pos(t); sp.forEach((p, i) => { const ph = (wall * 0.5 + i / 3) % 1; p.position.set(c[0] + o[0] + 0.16 * ph, c[1] + o[1] + (dy == null ? 0.5 : dy) + 0.42 * ph, c[2] + o[2]); p.scale.setScalar(0.2 + 0.7 * ph); p.material.opacity = m * Math.sin(Math.PI * ph) * 0.8; }); }); };
     // drifting bits: o = {n, color, size, rise (m, negative falls), spread, rate, op, dy, additive, grow}
     A.motes = (id, o) => { const sub = HL.byId[id], n = o.n || 6, sp = []; for (let i = 0; i < n; i++) sp.push(A.puff(o.color, o.size || 0.12, o.additive)); V(id, (t, m, cam, wall) => { const c = sub.pos(t); sp.forEach((p, i) => { const ph = (wall * (o.rate || 0.6) + i / n) % 1; p.position.set(c[0] + Math.sin(i * 2.4) * (o.spread || 0.4) * (o.widen ? ph : 1), c[1] + (o.dy || 0) + (o.rise || 0.6) * ph, c[2] + Math.cos(i * 1.7) * (o.spread || 0.4) * (o.widen ? ph : 1)); p.material.opacity = m * Math.sin(Math.PI * ph) * (o.op || 0.6); p.scale.setScalar((o.size || 0.12) * (1 + (o.grow || 0) * ph)); }); }); };
     // footfalls: dust kicked up where someone unseen is standing or walking
-    A.steps = (id, ring, color) => { const sub = HL.byId[id], sp = [0, 1, 2, 3, 4, 5].map(() => A.puff(color || 0x9a9382, 0.3)); V(id, (t, m) => { const c = sub.pos(t); sp.forEach((p, i) => { const ph = (t * 1.2 + i / 6) % 1, a = ring ? t * 0.9 + i * 1.05 : i * 2.1, rr = ring || 0.22; p.position.set(c[0] + Math.cos(a) * rr, c[1] - (sub.radius - 0.1) + 0.22 * ph, c[2] + Math.sin(a) * rr * 0.8); p.scale.setScalar(0.18 + 0.4 * ph); p.material.opacity = m * (1 - ph) * 0.55; }); }); };
+    A.steps = (id, ring, color) => { const sub = HL.byId[id], sp = [0, 1, 2, 3, 4, 5].map(() => A.puff(color || 0x9a9382, 0.3)); V(id, (t, m) => { const c = sub.pos(t); sp.forEach((p, i) => { const ph = (t * 1.2 + i / 6) % 1, a = ring ? t * 0.9 + i * 1.05 : i * 2.1, rr = ring || 0.22; p.position.set(c[0] + Math.cos(a) * rr, c[1] - (sub.radius - 0.1) + 0.22 * ph, c[2] + Math.sin(a) * rr * 0.8); p.scale.setScalar(0.2 + 0.5 * ph); p.material.opacity = m * (1 - ph) * 0.8; }); }); };
     // a thing anyone can see, driven by how present its owner is: fn(obj, t, m, wall, st, cam)
     A.prop = (id, obj, fn) => { V(id, (t, m, cam, wall, st) => { fn(obj, t, m, wall, st, cam); }); return obj; };
     A.grp = (x, y, z, parent) => { const g = new T3.Group(); g.position.set(x || 0, y || 0, z || 0); return add(g, parent); };
@@ -2937,10 +2948,10 @@ HL.Sound = (function () {
    remembers what the cameras have documented, and lets that change the rest of the ride. */
 HL.TV = (function () {
   'use strict';
-  const { GEO, VOTE, DUR, clamp } = HL;
+  const { GEO, VOTE, DUR, clamp, smooth } = HL;
   const $ = (id) => document.getElementById(id);
   const S = { phase: 'lobby', cs: 1, run: (Math.random() * 4) | 0, route: 0, t: 0, t0: 0, room: 0, manual: 0, votes: {}, players: {}, feed: [], lastRoute: 0, dbg: null, stripKey: '', capI: -1, warp: 1,
-    aboard: 0, follow: 0, seen: {}, react: null, reacted: {}, flash: 0, gal: null, bellRung: false, muted: false, hits: 0, repel: {}, struck: {}, scared: {}, hitFx: 0 };
+    aboard: 0, follow: 0, seen: {}, react: null, reacted: {}, flash: 0, gal: null, bellRung: false, muted: false, hits: 0, repel: {}, struck: {}, scared: {}, hitFx: 0, reveal: [] };
   const cur = { t: 0, route: 0 };
   let net = null, snd = null, cells = null, lastHud = 0, lastState = 0, lastSnd = 0, lastNow = 0, wake = null, toastTimer = 0;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -2971,7 +2982,7 @@ HL.TV = (function () {
   function start() {
     sound();
     setCase(S.cs); S.phase = 'run'; S.run = (S.run + 1) & 3; S.route = 0; S.votes = {}; S.manual = 0; S.capI = -1; S.t0 = performance.now(); S.t = 0; S.warp = 1; S.feed = [];
-    S.aboard = 0; S.follow = 0; S.seen = {}; S.react = null; S.reacted = {}; S.gal = null; S.bellRung = false; S.hits = 0; S.repel = {}; S.struck = {}; S.scared = {}; S.hitFx = 0; $('crack').style.display = 'none';
+    S.aboard = 0; S.follow = 0; S.seen = {}; S.react = null; S.reacted = {}; S.gal = null; S.bellRung = false; S.hits = 0; S.repel = {}; S.struck = {}; S.scared = {}; S.hitFx = 0; S.reveal = []; $('crack').style.display = 'none';
     Object.keys(S.players).forEach((k) => { const p = S.players[k]; p.bests = {}; p.photos = {}; p.total = 0; });
     $('lobby').hidden = true; $('board').hidden = true; $('gallery').hidden = true; $('toast').hidden = true; $('cap').textContent = '';
     try { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then((w) => { wake = w; w.addEventListener('release', () => { wake = null; }); }).catch(() => {}); } catch (e) {}
@@ -2991,9 +3002,11 @@ HL.TV = (function () {
     sendState();
   }
   function showBoard() { S.gal = null; $('gallery').hidden = true; board(); $('board').hidden = false; if (snd) snd.fanfare(); }
-  function lobby() { setCase(1); S.phase = 'lobby'; S.route = 0; S.hits = 0; S.repel = {}; $('crack').style.display = 'none'; cases(); S.gal = null; S.react = null; S.aboard = 0; S.follow = 0; $('lobby').hidden = false; $('board').hidden = true; $('gallery').hidden = true; $('fork').hidden = true; $('toast').hidden = true; $('cap').textContent = ''; sendState(); }
+  function lobby() { setCase(1); S.phase = 'lobby'; S.route = 0; S.hits = 0; S.repel = {}; S.reveal = []; $('crack').style.display = 'none'; cases(); S.gal = null; S.react = null; S.aboard = 0; S.follow = 0; $('lobby').hidden = false; $('board').hidden = true; $('gallery').hidden = true; $('fork').hidden = true; $('toast').hidden = true; $('cap').textContent = ''; sendState(); }
 
   function setCap(text) { const c = $('cap'); c.textContent = text; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
+  // show a spirit on this screen for everyone: 'seen' (a camera confirmed it), 'scare' (it shows itself), 'strike' (it got to you)
+  function reveal(id, dur, kind) { S.reveal = S.reveal.filter((r) => r.id !== id); S.reveal.unshift({ id: id, w0: performance.now() / 1000, dur: dur, kind: kind }); if (S.reveal.length > 3) S.reveal.length = 3; }
   function toast(text, cls) { const c = $('toast'); c.textContent = text; c.className = 'toast ' + (cls || ''); c.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { c.hidden = true; }, 3200); }
   function captions(t, route) {
     if (S.phase !== 'run') return;
@@ -3070,7 +3083,7 @@ HL.TV = (function () {
 
   // it got to you: the screen cracks, every camera is fogged, and the team pays for it
   function strike(sub) {
-    S.struck[sub.id] = S.t; S.hits++; S.hitFx = 1; net.send({ k: 'hit', id: sub.id, hits: S.hits, run: S.run }); if (snd) snd.hit(sub.atk.kind);
+    S.struck[sub.id] = S.t; S.hits++; S.hitFx = 1; reveal(sub.id, 0.95, 'strike'); net.send({ k: 'hit', id: sub.id, hits: S.hits, run: S.run }); if (snd) snd.hit(sub.atk.kind);
     toast(sub.name.toUpperCase() + ' STRUCK YOU · −' + HL.PEN, 'omen'); sendState();
     const c = $('crack'), q = HL.rng(S.hits * 97 + S.run), x0 = 30 + q() * 40, y0 = 22 + q() * 30; let d = '';
     for (let i = 0; i < 9; i++) { let x = x0, y = y0, a = i * 0.7 + q() * 0.5; d += 'M' + x.toFixed(1) + ' ' + y.toFixed(1); for (let k = 0; k < 5; k++) { a += (q() - 0.5) * 0.7; x += Math.cos(a) * (5 + q() * 9); y += Math.sin(a) * (5 + q() * 9); if (x < 5 || x > 95 || y < 5 || y > 70) break; d += 'L' + x.toFixed(1) + ' ' + y.toFixed(1); } }
@@ -3097,6 +3110,7 @@ HL.TV = (function () {
     }
     toast(pl.name + ' · ' + sub.name.toUpperCase() + ' · ' + grade + ' · ' + pts.toLocaleString(), spirit ? 'g' + grade : 'minor'); if (snd) snd.develop(grade, spirit);
     if (!spirit) return;
+    reveal(sub.id, sub.atk ? 2.8 : 4.6, 'seen');                      // the whole room sees what the camera found
     if (!sub.group) S.seen[sub.key] = 1;
     if (sub.sets && !S[sub.sets]) { S[sub.sets] = 1; setCap(sub.omen || OMEN[sub.sets]); if (snd) snd.consequence(); }
     // a hostile one, caught before it could strike: the flash drives it off
@@ -3117,6 +3131,7 @@ HL.TV = (function () {
     }
     if (d.k === 'start') { if (S.phase !== 'run') { if (HL.CASES[d.n]) S.cs = d.n; start(); } }
     else if (d.k === 'case') { if (S.phase !== 'run' && HL.CASES[d.n]) { S.cs = d.n; cases(); sendState(); } }
+    else if (d.k === 'tut') { if (S.phase === 'lobby' && HL.byId.tutor) { reveal('tutor', 5, 'seen'); toast('THERE HE IS · THAT IS THE GAME', 'gS'); } }
     else if (d.k === 'flash') { S.flash = Math.max(S.flash, 0.85); if (snd) snd.flash(); }
     else if (d.k === 'vote' && pl) { if (S.phase === 'run' && d.run === S.run && S.route === 0 && (d.side === 1 || d.side === 2)) { S.votes[pl.pid] = d.side; if (snd) snd.vote(d.side); } }
     else if (d.k === 'shot' && pl) {
@@ -3125,6 +3140,15 @@ HL.TV = (function () {
       const sub = HL.byId[d.id]; if (sub && S.phase === 'run' && (sub.cls === 'T' || sub.cls === 'm') && sub.route !== 'P') onShot(pl, sub, d);
       if (S.phase === 'results' && !S.gal) board();
     }
+  }
+
+  function revealNow(t, riding) {
+    const w = performance.now() / 1000, out = []; S.reveal = S.reveal.filter((r) => w - r.w0 < r.dur);
+    S.reveal.forEach((r) => {
+      const sub = HL.byId[r.id]; if (!sub) return; const dt = w - r.w0, ks = sub.mv ? sub.mv[S.run & 1] : sub.m, a0 = ks[0][0], b0 = ks[ks.length - 1][0];
+      out.push({ sub: sub, a: (r.kind === 'strike' ? 0.9 : 1) * smooth(dt / (r.kind === 'seen' ? 0.3 : 0.07)) * (1 - smooth((dt - (r.dur - 0.5)) / 0.5)), k: r.kind === 'strike' ? 0.86 : b0 - a0 > 1e5 ? 0.5 : clamp((t - a0) / (b0 - a0), 0, 1), rx: r.kind === 'seen' ? 1 - 0.6 * smooth(dt / 1.2) : 0, z: r.kind === 'strike' ? 1.15 : 1, tint: r.kind === 'strike' ? [0.78, 0.5, 0.46] : null, pt: riding ? t : w });
+    });
+    return out;
   }
 
   /* ---------- frame ---------- */
@@ -3140,16 +3164,17 @@ HL.TV = (function () {
     const riding = S.phase === 'run' || !!S.dbg;
     HL.ctx({ run: riding ? S.run : 0, aboard: S.aboard, follow: S.follow, react: riding ? S.react : null, seen: seenN(), repel: riding ? S.repel : {} });
     // things that go bang (scares), and hostile spirits nobody photographed in time
-    let shake = S.hitFx, dark = 0;
+    let shake = S.hitFx, dark = 0, near = 0;                           // near: an unconfirmed spirit is on this screen right now, and the lantern knows
+    if (S.phase === 'run') { const cm = HL.camAt(route, t); for (let i = 0; i < HL.SUBJ.length; i++) { const sub = HL.SUBJ[i]; if (sub.cls !== 'T' || S.seen[sub.key] || S.repel[sub.id] != null || S.struck[sub.id] || !HL.applies(sub, route)) continue; const m = HL.mNow(sub, route, t); if (m > near) { const pr = HL.project(cm, sub.pos(t)); if (pr && pr.u > -0.05 && pr.u < 1.05) near = m; } } }
     if (riding) for (let i = 0; i < HL.SUBJ.length; i++) {
       const sub = HL.SUBJ[i], sc = sub.scare, ak = sub.atk; if (!(sc || ak) || !HL.applies(sub, route)) continue;
       if (sc && t >= sc.t && t < sc.t + 2) {
         shake = Math.max(shake, sc.k * Math.exp(-(t - sc.t) * 3.4)); if (sc.dark) dark = Math.max(dark, t < sc.t + sc.dark ? 1 : Math.max(0, 1 - (t - sc.t - sc.dark) / 0.35));
-        if (!S.scared[sub.id] && S.phase === 'run') { S.scared[sub.id] = 1; const pr = HL.project(HL.camAt(route, t), sub.pos(t)); if (snd) snd.scare(sc.k, pr ? clamp((pr.u - 0.5) * 1.9, -1, 1) : 0, sub.cls === 'x', sub.id); }
+        if (!S.scared[sub.id] && S.phase === 'run') { S.scared[sub.id] = 1; if (sub.cls === 'T') reveal(sub.id, (sc.dark || 0) + 1.5, 'scare'); const pr = HL.project(HL.camAt(route, t), sub.pos(t)); if (snd) snd.scare(sc.k, pr ? clamp((pr.u - 0.5) * 1.9, -1, 1) : 0, sub.cls === 'x', sub.id); }
       }
       if (ak && S.phase === 'run' && t >= ak.t && t < ak.t + 1.5 && S.repel[sub.id] == null && !S.struck[sub.id]) strike(sub);
     }
-    const info = HL.World.render(t, route, wall, { route: S.route, run: S.phase === 'run', tally: tally(), flash: S.flash, omen: S.react && riding ? HL.rxEnv(t - S.react.t0) : 0, shake: shake, dark: dark, hit: S.hitFx, repel: S.repel, struck: S.struck });
+    const info = HL.World.render(t, route, wall, { route: S.route, run: S.phase === 'run', tally: tally(), flash: S.flash, omen: Math.max(S.react && riding ? HL.rxEnv(t - S.react.t0) : 0, 0.55 * near), shake: shake, dark: dark, hit: S.hitFx, repel: S.repel, struck: S.struck, reveal: revealNow(t, riding) });
     strip(); captions(t, route); forkUI(t); gallery(now);
     if (now - lastHud > 200) { hud(t); lastHud = now; }
     if (snd && now - lastSnd > 45) { lastSnd = now; snd.tick({ t: t, route: route, phase: S.dbg ? 'run' : S.phase, wall: snd.ctx.currentTime, cam: info.cam, tun: info.tun, lake: info.lake }); }
@@ -3188,14 +3213,14 @@ HL.TV = (function () {
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.phase === 'run' && S.route === 0) { S.manual = e.key === 'ArrowLeft' ? 1 : 2; if (snd) snd.vote(S.manual); }
     });
     requestAnimationFrame(frame);
-    window.HLdbg = { S: S, warp: (w) => { const t = S.t; S.warp = w; S.t0 = performance.now() - t * 1000 / w; }, seek: (t, route, cs) => { setCase(t == null ? 1 : cs || S.cs); S.dbg = t == null ? null : { t: t, route: route == null ? 0 : route }; $('lobby').hidden = t != null; }, setCase: setCase, strike: strike, start: start, finish: finish, onData: onData, qr: qr, sound: () => { sound(); return snd; } };
+    window.HLdbg = { S: S, warp: (w) => { const t = S.t; S.warp = w; S.t0 = performance.now() - t * 1000 / w; }, seek: (t, route, cs) => { setCase(t == null ? 1 : cs || S.cs); S.dbg = t == null ? null : { t: t, route: route == null ? 0 : route }; $('lobby').hidden = t != null; }, setCase: setCase, strike: strike, reveal: reveal, start: start, finish: finish, onData: onData, qr: qr, sound: () => { sound(); return snd; } };
   }
   return { init: init };
 })();
 
 /* ===== HOLLOW LINE · field camera (phone) =====
    The viewfinder is a narrow window onto the TV. It locks to the TV's white frame, reads the timecode
-   beside it, and paints into the live picture the spirits that the TV itself never shows. */
+   beside it, and puts into the photograph (never the live picture) the spirit that was standing where it aimed. */
 HL.Cam = (function () {
   'use strict';
   const { GEO, VOTE, clamp, lerp } = HL, V = HL.Vision;
@@ -3299,10 +3324,10 @@ HL.Cam = (function () {
     if (now - lastTrack > 66) { lastTrack = now; try { trackStep(now); } catch (e) { P.err = String(e); } }
     const W = vfc.width, H = vfc.height, c = crop(), locked = now - P.lockAt < 450, g = vg, tr = P.trk;
     g.drawImage(video, c.x, c.y, c.w, c.h, 0, 0, W, H);
-    // the spirits: only here
+    // nothing is painted here: the window shows the TV as it is. A spirit only appears in the photograph, and then on the TV
     if (locked && tr && tr.r.ok && P.st) {
       const t = P.st.level === 1 ? tNow(now) : 0, ev = evaluate(tr.r.H, P.st, { x: c.x * tr.sc, y: c.y * tr.sc, w: c.w * tr.sc, h: c.h * tr.sc }, t);
-      P.seeing = ev.drawn.length; paint(g, ev.drawn, W, H, P.st.level === 1 ? t : now / 1000);
+      P.seeing = ev.drawn.length;
       ev.drawn.forEach((d) => { const sc = d.sub.scare; if (sc && t >= sc.t && t < sc.t + 0.7 && d.fx > 0 && d.fx < 1 && d.fy > 0 && d.fy < 1 && !P.scared[d.sub.id]) { P.scared[d.sub.id] = 1; sndScare(); buzz([70, 30, 140]); } });
     }
     g.lineWidth = 2; g.strokeStyle = locked ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.4)';
@@ -3363,7 +3388,7 @@ HL.Cam = (function () {
     if (ev.lobby) {
       if (P.over) { stamp('RUN OVER', 'The board is up on the TV', ''); lastCard('The run is over', 'Open the album for your field report, or start another run.', null); return; }
       net.send({ k: 'flash', p: P.me });
-      if (top && top.sub.cls === 'T') { sndGood(4); stamp(top.g.grade, 'There he is. Tracking works.', 'g' + top.g.grade); lastCard(top.sub.name + ' · ' + top.g.grade, 'The TV showed only his breath. The camera sees the rest. ' + advice(top.g), top.g); }
+      if (top && top.sub.cls === 'T') { sndGood(4); net.send({ k: 'tut', p: P.me }); stamp(top.g.grade, 'There he is. Look at the TV.', 'g' + top.g.grade); lastCard(top.sub.name + ' · ' + top.g.grade, 'The TV showed only his breath. Your photograph found him, and now the whole room can see him. That is the game. ' + advice(top.g), top.g); }
       else if (top) { sndGood(2); stamp('LAMP', 'Now look beside it', ''); lastCard('Practice lamp', 'Tracking works. Something is breathing just to the right of the lamp. Put that in the picture.', top.g); }
       else { stamp('LOCKED', 'Aim at the lamp on the right', ''); lastCard('Frame found', 'Tracking works. Aim at the lamp on the right of the screen, where the breath is.', null); }
       return;
@@ -3373,7 +3398,8 @@ HL.Cam = (function () {
       if (res.vote) { sndGood(2); stamp(HL.ROUTES[res.vote].split(' ')[0].toUpperCase(), net.up() ? 'Vote sent' : 'No link to the TV: use ← → there', ''); lastCard('Vote: ' + HL.ROUTES[res.vote], net.up() ? 'Your vote is in.' : 'This camera is not linked to the TV, so the vote could not travel.', null); net.send({ k: 'flash', p: P.me }); return; }
       net.send({ k: 'flash', p: P.me });
       if (ev.debunk) { sndDebunk(); stamp('DEBUNKED', ev.debunk.debunk, 'bad'); lastCard('Debunked', ev.debunk.debunk + ' The flash is recharging.', null); return; }
-      sndBad(); stamp('NOTHING', 'An empty plate', 'bad'); lastCard('Nothing on the plate', 'Nothing was there when the shutter fell. Watch the TV for what moves, then aim.', null); return;
+      const warm = HL.visible(ev.route, ev.t).some((v) => v.sub.cls === 'T' && v.m > 0.3 && v.u > 0 && v.u < 1 && v.v > 0 && v.v < 1);
+      sndBad(); stamp(warm ? 'MISSED' : 'NOTHING', warm ? 'It is somewhere else on the TV' : 'An empty plate', 'bad'); lastCard(warm ? 'Missed it' : 'Nothing on the plate', warm ? 'Something is on the TV right now, but not where you aimed. Look for what it is disturbing.' : 'Nothing was there when the shutter fell. Watch the TV: when the lantern gutters, look for what moves, then aim.', null); return;
     }
     const bonus = Math.round(ev.list.slice(1).reduce((a, o) => a + o.g.total * 0.2, 0)), pts = top.g.total + bonus, key = top.sub.key, old = P.album[key], better = !old || pts > old.pts, spirit = top.sub.cls === 'T';
     const repelled = !!top.sub.atk && t < top.sub.atk.t && P.repel[top.sub.id] == null && net.up(); if (repelled) P.repel[top.sub.id] = t;
