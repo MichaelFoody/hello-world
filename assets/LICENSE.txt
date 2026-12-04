@@ -8,3 +8,9 @@ Kenney (https://kenney.nl): Train Kit, Furniture Kit, Graveyard Kit, Nature Kit,
 KayKit by Kay Lousberg (https://kaylousberg.com): Furniture Bits, Restaurant Bits, Halloween Bits, Dungeon Remastered.
 Quaternius (https://quaternius.com): House Interior, Medieval Village, Stylized Nature, Survival packs.
 All released CC0 1.0 Universal, Public Domain Dedication.
+
+Added for the animals and the later scenery (all by Quaternius, https://quaternius.com, CC0 1.0):
+beasts/*.glb: fox, deer, stag, husky, horse, donkey and cow from Ultimate Animated Animals; sheep from Farm Animals Animated;
+cat and eagle from Animal Pack Vol.2; rat from Easy Animated Enemy Pack; bat from Monster Pack Animated; fish from Fish Pack Animated.
+The FBX originals were converted to glTF with colours painted into the vertices; the eagle, cat, bat and fish were recoloured.
+props.bin also holds models from Train Pack (2019), Farm Buildings (2018), Furniture Pack (2019) and Medieval Village.

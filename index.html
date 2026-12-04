@@ -222,8 +222,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .lcd{font-size:12px;padding:4px 8px}
   .last{grid-template-columns:84px 1fr}#lastPic{width:84px;height:63px}
   .lt span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .shutter{width:74px;height:74px}.shutter span{width:46px;height:46px}
-  .zoom button{width:38px;height:38px}
+  .shutter{width:92px;height:92px}.shutter span{width:58px;height:58px}
+  .zoom button{width:34px;height:34px}
+  .lt .bars,.last .bars,.bars{display:none !important}
+  .ctl{position:relative}
+  .ctl::after{content:'TAP ANYWHERE TO SHOOT';position:absolute;left:0;right:0;top:-20px;text-align:center;font-family:var(--display);font-size:10px;letter-spacing:.18em;color:var(--ink-soft);pointer-events:none}
+  #cam.fired .ctl::after{opacity:.35}
+  #cam{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 }
 @media (orientation:landscape) and (max-height:330px){.last{display:none}}
 </style>
@@ -299,6 +304,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <ol>
         <li>Put this same page on the TV from a computer, with the sound up.</li>
         <li>Start the camera here and aim at the TV. Keep its white frame inside the small map.</li>
+        <li>Turn the phone sideways and hold it like a camera: the whole screen is the shutter, so you can shoot without looking down.</li>
         <li>Watch the TV, not your phone. A spirit hides at first: when the lantern on the TV gutters, find what it disturbs (breath, dust, a chair that moves), aim at that spot and shoot. Caught unaware, it scores the most and comes right up to the screen. Leave it and it shows itself anyway: still worth a photograph, but worth less, and the unfriendly ones are coming for you. A few things never show on the TV at all. Only a camera finds those.</li>
       </ol>
       <button id="camGo" type="button">START CAMERA</button>
@@ -483,7 +489,7 @@ var HL = (function () {
     { id: 'carrier', route: 'C', cls: 'T', spr: 'carrier', sign: 'none', name: 'The Lamp Carrier', value: 600, radius: 1.05, m: win(26.5, 34.0), pos: (t) => at(1, lanternArc(t), 2.7, 1.05) },
     { id: 'crows', route: 'C', cls: 'm', name: 'Crows on the Wire', value: 150, radius: 1.5, look: 0.5, m: [[35.5, 0], [37, 0.7], [40.8, 0.9], [41.6, 0.4], [42.5, 0]], pos: () => at(1, 131, 4.9, 6.65) },
     { id: 'hand', route: 'C', cls: 'T', spr: 'hand', sign: 'gravel', name: 'The Hand in the Ballast', value: 900, radius: 0.6, m: win(38.2, 41.4), pos: () => at(1, sAt(39.6) + 11, 0, 0.6) },
-    { id: 'owl', route: 'C', cls: 'x', name: 'An owl', value: 0, radius: 0.5, look: 0.4, m: steady(43.4, 48.6, 0.8), pos: () => at(1, sAt(46) + 15, 6.0, 3.4), debunk: 'An owl. Nothing more.' },
+    { id: 'owl', route: 'C', cls: 'x', name: 'An owl', value: 0, radius: 0.5, look: 0.4, m: steady(43.4, 48.6, 0.8), pos: (t) => { const d = clamp((t || 0) - 45.6, 0, 3.4); return at(1, sAt(46) + 15 - 1.2 * d, 6.0 - 3.6 * d, 3.4 - 0.5 * d + 0.12 * d * d); }, debunk: 'An owl. Nothing more.' },
     { id: 'watcher', route: 'C', cls: 'T', spr: 'dark', sign: 'breath', name: 'The Watcher in the Pines', value: 900, radius: 1.05, mv: [win(45.8, 49.2), win(43.8, 47.0)],
       pos: () => (odd() ? at(1, sAt(45.5) + 15, -4.6, 1.15) : at(1, sAt(48) + 14, -5.0, 1.15)), sets: 'follow' },
     { id: 'scarecrow', route: 'C', cls: 'm', name: 'The Scarecrow', value: 200, radius: 1.2, look: 0.5, m: [[49.5, 0], [51, 0.7], [56, 0.9], [57.2, 0]], pos: () => at(1, sAt(54.5) + 12, -6.0, 1.5) },
@@ -1939,6 +1945,68 @@ HL.Props = (function () {
   return { load: load, has: has, size: size, geo: geo, mat: mat, put: put, dresser: dresser, bake: bake, trolley: trolley, rideBed: rideBed, wardBed: wardBed, rng: rng, st: st };
 })();
 
+/* ===== HOLLOW LINE · beasts: the living things that make you jump =====
+   Animated low-poly animals by Quaternius (CC0, see assets/LICENSE.txt), each with its own skeleton and clips.
+   A world asks for one by kind, stands it somewhere and tells it which clip to be in at which moment: nothing here keeps
+   time of its own, so a beast is as much a function of the level clock as everything else. */
+HL.Beast = (function () {
+  'use strict';
+  let T3 = null; const st = { p: null, ready: false, failed: false, src: {} }, PI = Math.PI;
+  // file, which extent to fit and to how many metres, the yaw that turns its nose to +z, clips by short name
+  const KIND = {
+    fox: { f: 'fox', fit: ['y', 0.62], clips: { run: 'Gallop', leap: 'Gallop_Jump', walk: 'Walk', idle: 'Idle', low: 'Idle_2_HeadLow', eat: 'Eating' } },
+    dog: { f: 'husky', fit: ['y', 0.72], clips: { run: 'Gallop', leap: 'Gallop_Jump', walk: 'Walk', idle: 'Idle', low: 'Idle_2_HeadLow', bite: 'Attack' } },
+    deer: { f: 'deer', fit: ['y', 1.5], clips: { run: 'Gallop', leap: 'Gallop_Jump', walk: 'Walk', idle: 'Idle', low: 'Idle_Headlow', eat: 'Eating', start: 'Idle_HitReact_Left' } },
+    stag: { f: 'stag', fit: ['y', 2.0], clips: { run: 'Gallop', leap: 'Gallop_Jump', walk: 'Walk', idle: 'Idle', low: 'Idle_Headlow', eat: 'Eating', butt: 'Attack_Headbutt', start: 'Idle_HitReact_Left' } },
+    horse: { f: 'horse', fit: ['y', 2.0], clips: { run: 'Gallop', leap: 'Gallop_Jump', walk: 'Walk', idle: 'Idle', low: 'Idle_Headlow', eat: 'Eating', kick: 'Attack_Kick', start: 'Idle_HitReact_Left' } },
+    donkey: { f: 'donkey', fit: ['y', 1.5], clips: { run: 'Gallop', walk: 'Walk', idle: 'Idle', low: 'Idle_Headlow', eat: 'Eating', kick: 'Attack_Kick', start: 'Idle_HitReact_Left' } },
+    cow: { f: 'cow', fit: ['y', 1.5], clips: { run: 'Gallop', walk: 'Walk', idle: 'Idle', low: 'Idle_Headlow', eat: 'Eating', start: 'Idle_HitReact_Left' } },
+    sheep: { f: 'sheep', fit: ['y', 0.95], clips: { idle: 'Idle', leap: 'Jump' } },
+    cat: { f: 'cat', fit: ['y', 0.36], yaw: -PI / 2, clips: { walk: 'Walking', idle: 'CatArmature|Idle' } },
+    rat: { f: 'rat', fit: ['z', 0.42], clips: { run: 'Rat_Run', walk: 'Rat_Walk', idle: 'Rat_Idle', leap: 'Rat_Jump' } },
+    bat: { f: 'bat', fit: ['x', 0.46], clips: { fly: 'Bat_Flying', bite: 'Bat_Attack' } },
+    bird: { f: 'eagle', fit: ['x', 1.1], yaw: PI, clips: { fly: 'Flying', idle: 'EagleArmature|Idle' } },
+    fish: { f: 'fish', fit: ['z', 0.55], clips: { swim: 'Swim' } },
+  };
+  function load(only) {
+    if (st.p) return st.p; T3 = window.THREE; const base = (window.HL_ASSETS || 'assets/') + 'beasts/', L = new T3.GLTFLoader(), files = {};
+    Object.keys(KIND).forEach((k) => { if (!only || only.indexOf(k) >= 0) files[KIND[k].f] = 1; });
+    st.p = Promise.all(Object.keys(files).map((f) => new Promise((res) => L.load(base + f + '.glb', (g) => { st.src[f] = g; res(); }, undefined, () => res())))).then(() => { st.ready = true; });
+    return st.p;
+  }
+  const has = (k) => st.ready && KIND[k] && !!st.src[KIND[k].f] && !!T3.SkeletonUtils;
+  const clipOf = (g, want) => g.animations.find((a) => a.name === want) || g.animations.find((a) => a.name.split('|').pop() === want) || null;
+
+  /* one animal. o: { k: scale, tint: 0xrrggbb, dark: 0..1 (a silhouette), cast: false } */
+  function make(kind, o) {
+    if (!has(kind)) return null; o = o || {}; const K = KIND[kind], src = st.src[K.f], body = T3.SkeletonUtils.clone(src.scene), root = new T3.Group(), tint = new T3.Color(o.tint == null ? 0xffffff : o.tint), mats = [];
+    body.updateMatrixWorld(true); const bb = new T3.Box3(), v3 = new T3.Vector3();
+    body.traverse((m) => {
+      if (!m.isMesh) return; const old = Array.isArray(m.material) ? m.material : [m.material];
+      const nm = old.map((x) => { const c = (x.color ? x.color.clone() : new T3.Color(1, 1, 1)).multiply(tint); if (o.dark) c.multiplyScalar(1 - o.dark); const q = new T3.MeshLambertMaterial({ color: c, skinning: !!m.isSkinnedMesh, vertexColors: !!m.geometry.attributes.color, map: x.map || null }); mats.push(q); return q; });
+      m.material = Array.isArray(m.material) ? nm : nm[0]; m.castShadow = o.cast !== false; m.receiveShadow = true; m.frustumCulled = false; m.userData.beast = kind;
+      // measured where the skeleton actually holds the skin, not where the bare geometry lies
+      if (m.isSkinnedMesh && m.boneTransform) { m.skeleton.update(); const pa = m.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 600)); for (let i = 0; i < pa.count; i += step) { m.boneTransform(i, v3); bb.expandByPoint(v3.applyMatrix4(m.matrixWorld)); } }
+      else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+    });
+    const ext = bb.max.clone().sub(bb.min), k = K.fit[1] / ext[K.fit[0]] * (o.k || 1), inner = new T3.Group();
+    body.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); inner.add(body); inner.scale.setScalar(k); inner.rotation.y = K.yaw || 0; root.add(inner);
+    const mixer = new T3.AnimationMixer(body), acts = {}; let cur = [];
+    const act = (name) => { if (acts[name] !== undefined) return acts[name]; const c = clipOf(src, K.clips[name] || name) || clipOf(src, K.clips.idle || '') || src.animations[0]; if (!c) return (acts[name] = null); const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); a.userData = { d: c.duration }; return (acts[name] = a); };
+    /* set(clip, time) or set([[clip, time, weight, once], ...]): the pose is exactly what those clips say at those times */
+    function set(a, t) {
+      const list = typeof a === 'string' ? [[a, t, 1]] : a; cur.forEach((x) => x.setEffectiveWeight(0)); cur = [];
+      list.forEach((q) => { const x = act(q[0]); if (!x || !(q[2] > 0)) return; const d = x.userData.d; x.time = q[3] ? Math.max(0, Math.min(d - 0.001, q[1])) : ((q[1] % d) + d) % d; x.setEffectiveWeight(q[2]); cur.push(x); });
+      mixer.update(0);
+    }
+    // nose toward a direction on the ground
+    const face = (dx, dz) => { if (dx * dx + dz * dz > 1e-9) root.rotation.y = Math.atan2(dx, dz); };
+    const hide = () => { root.visible = false; }, show = (x, y, z) => { root.visible = true; root.position.set(x, y, z); };
+    return { root: root, inner: inner, body: body, mats: mats, set: set, face: face, hide: hide, show: show, size: [ext.x * k, ext.y * k, ext.z * k], dur: (name) => { const x = act(name); return x ? x.userData.d : 1; }, clips: () => src.animations.map((c) => c.name) };
+  }
+  return { load: load, has: has, make: make, KIND: KIND, st: st };
+})();
+
 /* ===== HOLLOW LINE · set dressing: the acquired models, stood along each track =====
    Run once per world after its own scenery is built. Every placing is checked against what is already there (see HL.Props.dresser). */
 HL.Dress = (function () {
@@ -1947,14 +2015,16 @@ HL.Dress = (function () {
   // Wren Hollow: a night railway through pines, a halt, a tunnel on one road and a trestle over the mere on the other
   function wren(K) {
     if (!P().has('pine1')) return; const SD = HL.CASE.SD, END = HL.CASE.END, TUN = [SD + 68, SD + 208], LAKE = [SD + 58, SD + 210], COLD = 0x8e9eb6, D = P().dresser(K, { tint: COLD, clear: 2.2, tints: { grass1: 0x33463a, grass2: 0x33463a, crates: 0x6c7890, crate: 0x6c7890, barrels: 0x7a869c, rock2: 0x5c687c, rock4: 0x5c687c, rock1: 0x5c687c, rock3: 0x5c687c } }), road = [[141, 153]];
-    D.at('wagonCoal', 1, 206, 5.6, { yaw: 0 }); D.at('wagon', 1, 212.5, 5.6, { yaw: 0 }); D.at('wagonBox', 1, 96, -6.2, { yaw: 0 });
+    // a siding by the halt, and what was left standing on it the night the line closed
+    D.at('railStraight', 1, 209, 5.8, { yaw: 90, check: false }); [['steamLoco', 199.6], ['tender', 206.6], ['coach', 213.7]].forEach((q) => D.at(q[0], 1, q[1], 5.8, { yaw: 90, check: false, up: 0.18 })); D.at('wagonCoal', 1, 221.4, 5.8, { yaw: 0, check: false, up: 0.05 });
+    D.at('waterTower', 1, 191.5, -10.5, { check: false }); D.at('wagonBox', 1, 96, -6.2, { yaw: 0 });
     [[143.5, 4.6], [150.5, -4.6]].forEach((q) => D.at('lanternPost', 1, q[0], q[1], {}));
     D.scatter({ names: ['crates', 'barrel', 'crate', 'barrels', 'logs'], route: 1, s0: 186, s1: 222, side: [3.4, 8], n: 9, seed: 11, k: [0.8, 1.05] });
-    D.scatter({ names: ['pine1', 'pine2', 'pine3', 'pine4', 'pine1', 'pine3', 'dead1', 'birch1'], route: 1, s0: 4, s1: SD - 4, side: [7, 36], n: 70, seed: 21, k: [0.8, 1.4], bias: 1.4, skip: road, r: 1.3, away: 4.8 });
+    D.scatter({ names: ['dead1', 'birch1', 'dead2'], route: 1, s0: 4, s1: SD - 4, side: [7, 36], n: 14, seed: 21, k: [0.8, 1.4], bias: 1.4, skip: road, r: 1.3, away: 4.8 });
     D.scatter({ names: ['bush1', 'bush2', 'grass1', 'grass2', 'grass1', 'rock2', 'rock4', 'stump', 'bushB'], route: 1, s0: 4, s1: SD - 2, side: [2.9, 10], n: 80, seed: 31, k: [0.8, 1.5], skip: road });
     D.scatter({ names: ['rock1', 'rock3', 'trunk', 'logs'], route: 1, s0: 10, s1: SD - 6, side: [7, 24], n: 16, seed: 41, k: [0.8, 1.5], skip: road });
     [1, 2].forEach((r) => { const stop = r === 1 ? TUN : LAKE;
-      D.scatter({ names: ['pine1', 'pine2', 'pine3', 'pine4', 'dead2'], route: r, s0: SD + 2, s1: END - 4, side: [6.5, 34], n: 46, seed: 51 + r, k: [0.8, 1.4], bias: 1.3, skip: [stop], r: 1.3, away: 4.8 });
+      D.scatter({ names: ['dead2', 'dead1', 'birch1'], route: r, s0: SD + 2, s1: END - 4, side: [6.5, 34], n: 10, seed: 51 + r, k: [0.8, 1.4], bias: 1.3, skip: [stop], r: 1.3, away: 4.8 });
       D.scatter({ names: ['bush1', 'bush2', 'grass1', 'grass2', 'rock2', 'rock4', 'rock1', 'stump'], route: r, s0: SD + 2, s1: END - 4, side: [2.9, 11], n: 46, seed: 61 + r, k: [0.8, 1.5], skip: [stop] }); });
     // the mere: things that sit on the water, well below the rails
     const Wt = P().dresser(K, { tint: COLD, lo: -9, hi: -0.6, clear: 2.4 });
@@ -1965,14 +2035,15 @@ HL.Dress = (function () {
   function village(K) {
     if (!P().has('house1')) return; const SD = HL.CASE.SD, END = HL.CASE.END, WARM = 0xd8c4ac, D = P().dresser(K, { tint: WARM, clear: 2.2 });
     D.scatter({ names: ['house1', 'house2', 'house3', 'house4', 'inn', 'house1'], route: 1, s0: 14, s1: SD - 10, side: [17, 34], n: 11, seed: 12, k: [0.9, 1.15], yaw: 90, r: 4.5 });
-    D.at('mill', 1, 118, -42, { r: 5 }); D.at('gazebo', 1, 158, -13, {});
+    D.at('mill', 1, 118, -42, { r: 5 }); D.at('gazebo', 1, 158, -13, {}); D.at('towerMill', 1, 40, 46, { r: 5 }); D.at('barn', 1, 62, 24, { yaw: -90, r: 4 }); D.at('coop', 1, 58, 17.5, { yaw: -90 }); D.at('belltower', 1, 176, -30, { r: 3 });
+    D.run('railFence', 1, 46, 78, 19.5, { check: false });
     D.scatter({ names: ['market1', 'market2', 'cart', 'barrelV', 'crateV', 'bags', 'hay', 'keg'], route: 1, s0: 128, s1: 168, side: [4.5, 13], n: 12, seed: 22, k: [0.9, 1.05] });
     D.scatter({ names: ['keg', 'barrels', 'tableMed', 'benchV', 'crates', 'cauldron'], route: 1, s0: 184, s1: 212, side: [4, 10], n: 8, seed: 32, k: [0.9, 1.05] });
     D.scatter({ names: ['hay', 'haybale', 'cart', 'bags', 'barrelV', 'logs'], route: 1, s0: 4, s1: 124, side: [4, 15], n: 14, seed: 42, k: [0.9, 1.1] });
     D.scatter({ names: ['tree1', 'tree2', 'tree3', 'birch1', 'birch2'], route: 1, s0: 2, s1: SD - 4, side: [8, 34], n: 34, seed: 52, k: [0.8, 1.3], bias: 1.3, r: 1.4, away: 3.4 });
     D.scatter({ names: ['bush1', 'bushB', 'flowers', 'flowers', 'grass1', 'grass2', 'bush2', 'flowers'], route: 1, s0: 2, s1: SD - 2, side: [2.9, 10], n: 80, seed: 62, k: [0.8, 1.5] });
     // the orchard road
-    D.scatter({ names: ['tree1', 'tree3', 'tree2'], route: 1, s0: SD + 4, s1: END - 46, side: [4.5, 20], n: 44, seed: 72, k: [0.75, 1.05], r: 1.4, away: 3.4 });
+    D.scatter({ names: ['tree1', 'tree3', 'tree2'], route: 1, s0: SD + 4, s1: END - 46, side: [21, 38], n: 14, seed: 72, k: [0.8, 1.15], r: 1.4, away: 3.4 });
     D.scatter({ names: ['haybale', 'hay', 'barrelV', 'crateV', 'cart', 'bush1', 'flowers', 'grass1', 'logs'], route: 1, s0: SD + 4, s1: END - 46, side: [3, 12], n: 34, seed: 82, k: [0.85, 1.3] });
     // the church path
     D.scatter({ names: ['grave1', 'grave2', 'grave3', 'grave4', 'cross', 'grave1', 'mound', 'grave2'], route: 2, s0: SD + 6, s1: END - 46, side: [3.2, 15], n: 54, seed: 92, k: [0.9, 1.25], yaw: 90 });
@@ -1986,27 +2057,27 @@ HL.Dress = (function () {
     if (!P().has('bed')) return; const SD = HL.CASE.SD, END = HL.CASE.END, SICK = 0xb6b6a4, D = P().dresser(K, { tint: SICK, top: 2.0, lo: -0.15, hi: 0.12 }), HW = H.HW;
     const wall = (name, route, s, sd, q) => D.at(name, route, s, sd * (HW(route, s) - (q && q.off != null ? q.off : 0.55)), Object.assign({ yaw: sd > 0 ? -90 : 90 }, q || {}));
     // reception
-    [['couch', 20, 1], ['plant', 23.2, 1], ['chair', 27.4, 1], ['coatrack', 30, 1], ['bookshelf', 33, 1], ['bench', 37.5, 1], ['plant2', 46, 1], ['lampStand', 17.2, 1], ['trash', 15.6, 1], ['box', 43.6, 1], ['boxOpen', 42.4, 1],
-      ['bench', 19.5, -1], ['bench', 23.5, -1], ['plant', 15.8, -1], ['cabinet', 47, -1], ['trash2', 29.5, -1], ['sideTable', 26.4, -1]].forEach((q) => wall(q[0], 1, q[1], q[2]));
-    D.at('tableR', 1, 25.4, 4.3, {}); D.at('chair', 1, 24.2, 4.2, { yaw: 180 }); D.at('radio', 1, 25.4, 4.3, { up: 0.78, check: false });
+    [['armchair', 20, 1], ['armchair', 21.4, 1], ['plant', 23.2, 1], ['bentChair', 27.4, 1], ['coatrack', 30, 1], ['bookcaseB', 33, 1], ['closet19', 35.2, 1], ['bench', 37.5, 1], ['plant2', 46, 1], ['lampStand', 17.2, 1], ['trash', 15.6, 1], ['box', 43.6, 1], ['boxOpen', 42.4, 1],
+      ['bench', 19.5, -1], ['bench', 23.5, -1], ['plant', 15.8, -1], ['shortCloset', 47, -1], ['trash2', 29.5, -1], ['nightstand19', 26.4, -1], ['desk19', 33, -1], ['bentChair', 34.6, -1]].forEach((q) => wall(q[0], 1, q[1], q[2]));
+    D.at('tableR', 1, 25.4, 4.3, {}); D.at('bentChair', 1, 24.2, 4.2, { yaw: 180 }); D.at('radio', 1, 25.4, 4.3, { up: 0.78, check: false });
     // corridors: the clutter of a place closed in a hurry
-    const clutter = ['box', 'boxOpen', 'trash', 'stool', 'box', 'sideTable', 'firstaid', 'crateFood', 'chair', 'trash2'];
+    const clutter = ['box', 'boxOpen', 'trash', 'stool', 'box', 'nightstand19', 'firstaid', 'crateFood', 'bentChair', 'trash2', 'bentChair'];
     [[52, 96], [122, 148], [188, 202]].forEach((r, i) => D.scatter({ names: clutter, route: 1, s0: r[0], s1: r[1], side: [1.8, 1.95], n: Math.round((r[1] - r[0]) / 5), seed: 200 + i, k: [0.85, 1.1], r: 0.3 }));
     // first ward
-    D.scatter({ names: ['drawer', 'trash', 'stool', 'lampStand', 'chair', 'curtain', 'sideTable'], route: 1, s0: 99, s1: 119, side: [2.5, 3.9], n: 10, seed: 210, k: [0.9, 1.05], r: 0.4 });
+    D.scatter({ names: ['nightstand19', 'trash', 'stool', 'lampStand', 'bentChair', 'curtain', 'closet19', 'shortCloset'], route: 1, s0: 99, s1: 119, side: [2.5, 3.9], n: 10, seed: 210, k: [0.9, 1.05], r: 0.4 });
     // kitchens: ranges, ovens and cold stores down both walls
     const kit = ['fridge', 'counter', 'stove', 'counterSink', 'oven', 'ktableD', 'counter', 'stove', 'ktable', 'fridge', 'counter', 'oven'];
     for (let s = 152.5, i = 0; s < 184; s += 2.15, i++) { wall(kit[i % kit.length], 1, s, 1, { off: 0.6 }); wall(kit[(i + 5) % kit.length], 1, s + 1.1, -1, { off: 0.6 }); }
     D.scatter({ names: ['crateFood', 'pot', 'crateFood', 'barrel', 'potStew', 'trash2', 'stool'], route: 1, s0: 152, s1: 184, side: [2.4, 4.4], n: 12, seed: 220, k: [0.9, 1.1], r: 0.35 });
     // children's ward, lifts
-    D.scatter({ names: ['bookshelf', 'box', 'stool', 'plant2', 'boxOpen', 'drawer', 'trash', 'chair'], route: 1, s0: 204, s1: 231, side: [2.6, 5.0], n: 12, seed: 230, k: [0.75, 1.0], r: 0.4 });
+    D.scatter({ names: ['bookcaseB', 'box', 'stool', 'plant2', 'boxOpen', 'shortCloset', 'trash', 'bentChair'], route: 1, s0: 204, s1: 231, side: [2.6, 5.0], n: 12, seed: 230, k: [0.75, 1.0], r: 0.4 });
     [['bench', 239, 1], ['plant', 242.5, 1], ['trash', 244, -1], ['coatrack', 240, -1], ['bench', 246, -1]].forEach((q) => wall(q[0], 1, q[1], q[2]));
     // below stairs (left road): boilers, laundry, baths, the mortuary
     D.scatter({ names: ['barrel', 'crates', 'crate', 'trash2', 'box', 'boxOpen', 'washer', 'dryer', 'bathtub', 'coffin', 'urn', 'stool', 'sink'], route: 1, s0: SD + 12, s1: END - 34, side: [1.8, 5.2], n: 46, seed: 240, k: [0.9, 1.1], r: 0.4 });
     // the old wing (right road): X-ray, the theatre, the sleep ward
-    D.scatter({ names: ['drawer', 'drawer2', 'cabinet', 'shelf', 'stool', 'trash', 'sideTable', 'lampStand', 'box', 'chair', 'sink', 'firstaid', 'curtain'], route: 2, s0: SD + 12, s1: END - 34, side: [1.8, 5.2], n: 46, seed: 250, k: [0.9, 1.1], r: 0.4 });
+    D.scatter({ names: ['closet19', 'shortCloset', 'cabinet', 'shelf', 'stool', 'trash', 'nightstand19', 'lampStand', 'box', 'bentChair', 'sink', 'firstaid', 'curtain', 'desk19'], route: 2, s0: SD + 12, s1: END - 34, side: [1.8, 5.2], n: 46, seed: 250, k: [0.9, 1.1], r: 0.4 });
     // the day room
-    [1, 2].forEach((r) => D.scatter({ names: ['couch', 'chair', 'tableR', 'plant', 'bookshelf', 'lampStand', 'chair', 'sideTable', 'plant2', 'bench'], route: r, s0: END - 30, s1: END - 3, side: [2.4, 5.2], n: 14, seed: 260 + r, k: [0.9, 1.05], r: 0.5 }));
+    [1, 2].forEach((r) => D.scatter({ names: ['armchair', 'bentChair', 'table19', 'plant', 'bookcaseB', 'lampStand', 'armchair', 'nightstand19', 'plant2', 'bentChair', 'closet19'], route: r, s0: END - 30, s1: END - 3, side: [2.4, 5.2], n: 14, seed: 260 + r, k: [0.9, 1.05], r: 0.5 }));
   }
   return { 1: wren, 2: village, 3: hospital };
 })();
@@ -2186,6 +2257,14 @@ HL.World = (function () {
       }
     }
     okSpot = ok;
+    // within thirty metres of either road every tree is a modelled pine; past that, in the fog, the old cones are all that can be made out
+    const P = HL.Props, kinds = ['pine1', 'pine2', 'pine3', 'pine4'].filter((n) => P && P.has(n)), far = [], near = kinds.map(() => []);
+    if (kinds.length) { list.forEach((q, i) => { let d = 1e9; for (const k of [1, 2]) for (const p of samp[k]) d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); if (d < 30) near[i % kinds.length].push(q); else far.push(q); });
+      const o2 = new T3.Object3D(), c2 = new T3.Color();
+      kinds.forEach((n, j) => { const L = near[j]; if (!L.length) return; const sz = P.size(n), im = new T3.InstancedMesh(P.geo(n), P.mat(0x8e9eb6), L.length);
+        L.forEach((q, i) => { o2.position.set(q[0], -0.05, q[1]); o2.rotation.y = q[4] * 6.28; o2.scale.set(q[2] * 2.1 / sz[0], q[3] / sz[1], q[2] * 2.1 / sz[2]); o2.updateMatrix(); im.setMatrixAt(i, o2.matrix); const v = 0.8 + q[4] * 0.4; c2.setRGB(v, v, v); im.setColorAt(i, c2); });
+        im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.prop = n; scene.add(im); });
+      list.length = 0; far.forEach((q) => list.push(q)); }
     const fol = merge([new T3.ConeGeometry(1, 0.52, 7).translate(0, 0.42, 0), new T3.ConeGeometry(0.74, 0.44, 7).translate(0, 0.66, 0), new T3.ConeGeometry(0.46, 0.36, 7).translate(0, 0.86, 0)]);
     const a = new T3.InstancedMesh(fol, lam(0xffffff, tex.pine), list.length), b = new T3.InstancedMesh(new T3.CylinderGeometry(0.07, 0.1, 0.3, 5).translate(0, 0.15, 0), lam(0x33271e), list.length);
     const o = new T3.Object3D(), col = new T3.Color();
@@ -2235,13 +2314,15 @@ HL.World = (function () {
     const wall = lam(0x77705f), dark = lam(0x2a2620), iron = lam(0x2b3034), roof = lam(0x2b2f36);
     const pt = tex.plank.clone(); pt.needsUpdate = true; pt.repeat.set(3, 12); box(6.6, 0.9, 32, lam(0xffffff, pt), -5.3, 0.45, -16, g);
     box(0.22, 0.02, 32, lam(0xcfc8b4), -2.25, 0.905, -16, g);
-    box(5, 3.5, 14, wall, -11.1, 2.65, -14, g);
-    const rf = mesh(new T3.CylinderGeometry(0.02, 4.1, 1.7, 4, 1).rotateY(Math.PI / 4), roof, -11.1, 5.25, -14, g); rf.scale.set(1, 1, 2.45);
+    // the halt building: a timbered house with a lean-to, if the models arrived; a box with a lid if not
+    const built = HL.Props && HL.Props.has('stable') ? HL.Props.put('stable', -13.3, 0.5, -14, Math.PI / 2, 1, g, 0x8e9eb6) : null;
+    if (!built) { box(5, 3.5, 14, wall, -11.1, 2.65, -14, g);
+    const rf = mesh(new T3.CylinderGeometry(0.02, 4.1, 1.7, 4, 1).rotateY(Math.PI / 4), roof, -11.1, 5.25, -14, g); rf.scale.set(1, 1, 2.45); }
     const cn = box(5.4, 0.14, 14.6, roof, -6.1, 3.95, -14, g); cn.rotation.z = -0.06;
     [-8, -14, -20].forEach((z) => cyl(0.07, 0.07, 3.0, 6, iron, -3.6, 2.4, z, g));
     const wm = new T3.MeshBasicMaterial({ map: tex.window, color: 0x8f8257, fog: true });
-    [-9.4, -18.6].forEach((z) => { const w = mesh(new T3.PlaneGeometry(1.1, 1.6), wm, -8.58, 2.7, z, g); w.rotation.y = Math.PI / 2; });
-    const dr = mesh(new T3.PlaneGeometry(1.1, 2.2), new T3.MeshBasicMaterial({ color: 0x14110e }), -8.58, 2.0, -14, g); dr.rotation.y = Math.PI / 2;
+    if (!built) { [-9.4, -18.6].forEach((z) => { const w = mesh(new T3.PlaneGeometry(1.1, 1.6), wm, -8.58, 2.7, z, g); w.rotation.y = Math.PI / 2; });
+    const dr = mesh(new T3.PlaneGeometry(1.1, 2.2), new T3.MeshBasicMaterial({ color: 0x14110e }), -8.58, 2.0, -14, g); dr.rotation.y = Math.PI / 2; }
     // name board facing the arriving trolley
     cyl(0.06, 0.06, 2.6, 6, iron, -6.7, 2.2, -1.6, g); cyl(0.06, 0.06, 2.6, 6, iron, -3.7, 2.2, -1.6, g);
     mesh(new T3.PlaneGeometry(3.3, 0.82), new T3.MeshLambertMaterial({ map: tex.name }), -5.2, 3.0, -1.55, g);
@@ -2572,6 +2653,8 @@ HL.FX = (function () {
   let K, T3, scene, S;
   const V = (id, update) => K.viz.push({ id: id, update: update });
   const flick = (t, s) => 0.86 + 0.14 * Math.sin(t * 23 + s) * Math.sin(t * 7.1 + s * 2);
+  // a living animal, hidden until its moment; null if the models did not arrive, and the old stand-in is used
+  const beast = (kind, o) => { const b = HL.Beast && HL.Beast.make(kind, o); if (!b) return null; scene.add(b.root); b.hide(); return b; };
 
   function puff(color, size) {                       // a soft, unlit smudge: vapour, dust
     const s = new T3.Sprite(new T3.SpriteMaterial({ map: K.tex.puff, color: color, transparent: true, opacity: 0, depthWrite: false, fog: false }));
@@ -2720,7 +2803,14 @@ HL.FX = (function () {
       K.mesh(new T3.SphereGeometry(1, 8, 6).scale(0.16, 0.22, 0.15), m0, 0, 0, 0, g); K.mesh(new T3.SphereGeometry(0.13, 8, 6), m0, 0, 0.24, 0.02, g);
       const e = [-1, 1].map((x) => { const s = K.glow(0xffd860, 0.16); s.position.set(x * 0.055, 0.26, 0.12); g.add(s); return s; });
       const br = K.cyl(0.04, 0.05, 2.2, 5, K.lam(0x33271e), 0, -0.22, 0, g); br.rotation.z = Math.PI / 2;
-      V('owl', (t, m, cam) => { const c = S.owl.pos(t); g.position.set(c[0], c[1] - 0.1, c[2]); g.rotation.y = Math.atan2(cam.eye[0] - c[0], cam.eye[2] - c[2]); e.forEach((s) => { s.material.opacity = (Math.sin(t * 1.9) > 0.94 ? 0 : 1) * (0.25 + 0.75 * m); }); });
+      const live = beast('bird', { k: 0.95, tint: 0xe2d2b0 }), perch = S.owl.pos(0); if (live) { g.children.forEach((c) => { if (c !== br && !c.isSprite) c.visible = false; }); scene.add(br); br.position.set(perch[0], perch[1] - 0.32, perch[2]); e.forEach((s) => scene.add(s)); }
+      V('owl', (t, m, cam) => { const c = S.owl.pos(t);
+        // it sits on its branch and watches you come, then drops off it and crosses the line ahead of you without a sound
+        if (live) { const d = S.owl.pos(t + 0.05), sp = Math.hypot(d[0] - c[0], d[2] - c[2]) / 0.05, fly = sp > 0.2, blink = (Math.sin(t * 1.9) > 0.94 ? 0 : 1) * (0.25 + 0.75 * m);
+          if (t < 40 || t > 52) { live.hide(); e.forEach((s) => { s.material.opacity = 0; }); return; } live.show(c[0], c[1] - (fly ? 0.1 : 0.3), c[2]);
+          const hx = fly ? d[0] - c[0] : cam.eye[0] - c[0], hz = fly ? d[2] - c[2] : cam.eye[2] - c[2], hl = Math.hypot(hx, hz) || 1; live.face(hx, hz); live.inner.rotation.z = fly ? 0.25 * Math.sin(t * 1.3) : 0; live.set(fly ? 'fly' : 'idle', fly ? t * 1.15 : t * 0.5);
+          e.forEach((s, i) => { const sd = (i ? 1 : -1) * 0.05; s.position.set(c[0] + hx / hl * 0.2 + hz / hl * sd, c[1] + (fly ? 0.02 : 0.16), c[2] + hz / hl * 0.2 - hx / hl * sd); s.material.opacity = fly ? 0.5 * blink : blink; }); return; }
+        g.position.set(c[0], c[1] - 0.1, c[2]); g.rotation.y = Math.atan2(cam.eye[0] - c[0], cam.eye[2] - c[2]); e.forEach((s) => { s.material.opacity = (Math.sin(t * 1.9) > 0.94 ? 0 : 1) * (0.25 + 0.75 * m); }); });
     })();
     // the scarecrow
     (function () {
@@ -2758,14 +2848,20 @@ HL.FX = (function () {
     (function () {
       const tx = new T3.CanvasTexture((function () { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#050506'; g.beginPath(); g.moveTo(16, 14); g.quadraticCurveTo(8, 4, 1, 12); g.quadraticCurveTo(7, 12, 9, 18); g.quadraticCurveTo(13, 15, 16, 20); g.quadraticCurveTo(19, 15, 23, 18); g.quadraticCurveTo(25, 12, 31, 12); g.quadraticCurveTo(24, 4, 16, 14); g.fill(); return c; })());
       const bs = [], r = rng(31); for (let i = 0; i < 10; i++) { const s = new T3.Sprite(new T3.SpriteMaterial({ map: tx, transparent: true, opacity: 0, depthWrite: false, fog: false })); s.userData = [r() * 2.4 - 1.2, r() * 1.6 - 0.8, r() * 4]; scene.add(s); bs.push(s); }
-      V('bats', (t, m) => { bs.forEach((s, i) => { const c = S.bats.pos(t - s.userData[2] * 0.12); s.position.set(c[0] + s.userData[0] + Math.sin(t * 9 + i) * 0.3, c[1] + s.userData[1] + Math.sin(t * 13 + i * 2) * 0.25, c[2]); s.scale.set(0.5, 0.25 + 0.25 * Math.abs(Math.sin(t * 24 + i)), 1); s.material.opacity = m; }); });
+      const lv = HL.Beast && HL.Beast.has('bat') ? bs.map((s, i) => beast('bat', { k: 1.3 + 0.8 * ((i * 7) % 5) / 4, dark: 0.5, cast: false })) : null;
+      // they come out of the tunnel mouth at head height, straight at you, each on its own wobble
+      if (lv) V('bats', (t, m) => { lv.forEach((b, i) => { const u = bs[i].userData, tt = t - u[2] * 0.12; if (m < 0.02) { b.hide(); return; } const w = (q) => { const c = S.bats.pos(q); return [c[0] + u[0] + Math.sin(q * 9 + i) * 0.3, c[1] + u[1] + Math.sin(q * 13 + i * 2) * 0.25, c[2]]; }, p = w(tt), q = w(tt + 0.05); b.show(p[0], p[1] - 0.15, p[2]); b.face(q[0] - p[0], q[2] - p[2]); b.inner.rotation.z = 0.5 * Math.sin(tt * 9 + i); b.set('fly', (t + i * 0.31) * 3.2); }); });
+      else V('bats', (t, m) => { bs.forEach((s, i) => { const c = S.bats.pos(t - s.userData[2] * 0.12); s.position.set(c[0] + s.userData[0] + Math.sin(t * 9 + i) * 0.3, c[1] + s.userData[1] + Math.sin(t * 13 + i * 2) * 0.25, c[2]); s.scale.set(0.5, 0.25 + 0.25 * Math.abs(Math.sin(t * 24 + i)), 1); s.material.opacity = m; }); });
     })();
     // a heron
     (function () {
       const g = new T3.Group(); scene.add(g); const mt = new T3.MeshLambertMaterial({ color: 0xc9d2d8 });
       K.mesh(new T3.SphereGeometry(1, 7, 5).scale(0.14, 0.14, 0.4), mt, 0, 0, 0, g); K.cyl(0.03, 0.04, 0.5, 4, mt, 0, 0.2, 0.36, g).rotation.x = -0.7;
       const w = [-1, 1].map((x) => { const p = new T3.Group(); g.add(p); const m2 = K.box(0.9, 0.03, 0.34, mt, x * 0.48, 0, 0, p); return p; });
-      V('heron', (t, m) => { const c = S.heron.pos(t), T = tan(2, sAt(124) + 14); g.visible = m > 0.02; g.position.set(c[0], c[1], c[2]); g.rotation.y = Math.atan2(-T[1], T[0]); const f = t > 123.2 ? Math.sin(t * 9) * 0.8 : 0.9; w[0].rotation.z = -f; w[1].rotation.z = f; });
+      const live = beast('bird', { k: 1.55, tint: 0x8c9db4 }); if (live) g.visible = false;
+      // standing in the shallows with its wings hung out; then it is up and away over the water
+      if (live) V('heron', (t, m) => { if (m < 0.02) { live.hide(); return; } const c = S.heron.pos(t), up = t > 123.2, T = tan(2, sAt(124) + 14), d = S.heron.pos(t + 0.05); live.show(c[0], up ? c[1] - 0.15 : 0.05, c[2]); if (up) { live.face(d[0] - c[0] + T[0] * 0.02, d[2] - c[2] + T[1] * 0.02); live.inner.rotation.x = -0.45; } else { live.face(-T[1], T[0]); live.inner.rotation.x = 0; } live.set(up ? 'fly' : 'idle', up ? (t - 123.2) * 1.5 : t * 0.4); });
+      else V('heron', (t, m) => { const c = S.heron.pos(t), T = tan(2, sAt(124) + 14); g.visible = m > 0.02; g.position.set(c[0], c[1], c[2]); g.rotation.y = Math.atan2(-T[1], T[0]); const f = t > 123.2 ? Math.sin(t * 9) * 0.8 : 0.9; w[0].rotation.z = -f; w[1].rotation.z = f; });
     })();
     // the drowned lights
     (function () {
@@ -2780,8 +2876,11 @@ HL.FX = (function () {
     })();
     // a fish
     (function () {
-      const rg = rings(2), sp = puff(0xbfd4e0, 0.6);
-      V('fish', (t, m) => { const c = S.fish.pos(t), a = clamp((t - 161.6) / 2.2, 0, 1); rg.forEach((r, i) => { r.position.set(c[0], 0.1, c[2]); r.scale.setScalar(0.3 + (a + i * 0.25) * 2.2); r.material.opacity = m * (1 - a) * 0.8; }); sp.position.set(c[0], 0.3 + Math.sin(Math.min(1, a * 3) * Math.PI) * 0.7, c[2]); sp.material.opacity = a < 0.34 ? 0.7 : 0; });
+      const rg = rings(2), sp = puff(0xbfd4e0, 0.6), live = beast('fish', { k: 1.8, tint: 0xd0dce4 });
+      // out of the mere in an arc, nose up and then nose down, and the rings spread after it
+      if (live) V('fish', (t, m) => { const c = S.fish.pos(t), a = clamp((t - 161.6) / 2.2, 0, 1), j = clamp((t - 161.6) / 0.85, 0, 1), T = tan(2, sAt(163) + 15); rg.forEach((r, i) => { r.position.set(c[0], 0.1, c[2]); r.scale.setScalar(0.3 + (a + i * 0.25) * 2.2); r.material.opacity = m * (1 - a) * 0.8; });
+        sp.position.set(c[0], 0.25, c[2]); sp.material.opacity = j < 0.18 || (j > 0.82 && j < 1) ? 0.6 : 0; if (j <= 0 || j >= 1) { live.hide(); return; } live.show(c[0] + T[0] * (j - 0.5) * 1.5, 0.05 + Math.sin(j * Math.PI) * 1.0, c[2] + T[1] * (j - 0.5) * 1.5); live.face(T[0], T[1]); live.inner.rotation.x = -(0.5 - j) * 2.6; live.set('swim', t * 3); });
+      else V('fish', (t, m) => { const c = S.fish.pos(t), a = clamp((t - 161.6) / 2.2, 0, 1); rg.forEach((r, i) => { r.position.set(c[0], 0.1, c[2]); r.scale.setScalar(0.3 + (a + i * 0.25) * 2.2); r.material.opacity = m * (1 - a) * 0.8; }); sp.position.set(c[0], 0.3 + Math.sin(Math.min(1, a * 3) * Math.PI) * 0.7, c[2]); sp.material.opacity = a < 0.34 ? 0.7 : 0; });
     })();
     // the veil on the water
     (function () {
@@ -2798,10 +2897,21 @@ HL.FX = (function () {
     })();
   }
 
+  /* animals that are only animals: they graze where the line runs through their wood, lift their heads, and go when the trolley
+     comes too near. Where each one is depends only on how far along the line the trolley is. */
+  function buildWild() {
+    if (!HL.Beast || !HL.Beast.has('deer')) return;
+    const herd = [['deer', 1, 118, -7.5, 0.3, 1.0], ['deer', 1, 120.5, -9.5, 2.1, 0.9], ['stag', 1, 123, -11.5, 1.2, 1.0], ['fox', 1, 31, 6, 4.0, 1.0], ['deer', 2, SD + 36, 8.5, 5.2, 0.95], ['fox', 1, SD + 30, -6.5, 1.0, 1.0]]
+      .map((q) => { const b = beast(q[0], { k: q[5], tint: 0xa8b4c8 }); return b ? { b: b, r: q[1], s: q[2], sd: q[3], a: q[4], fox: q[0] === 'fox' } : null; }).filter(Boolean);
+    K.anim.push((wall, t, cam) => { const route = HL.TV && HL.TV.route ? HL.TV.route() : 0;
+      herd.forEach((h, i) => { const u = clamp((cam.s - (h.s - (h.fox ? 17 : 23))) / (h.fox ? 7 : 11), 0, 1), away = -Math.sign(h.sd), side = h.sd + away * u * (h.fox ? 24 : 32), p = at(h.r, h.s + u * 7, side, 0), q = at(h.r, h.s + u * 7 + 0.5, side + away * 2, 0);   // they break across the line, well ahead of the lamp
+        if (Math.abs(cam.s - h.s) > 70 || u >= 1) { h.b.hide(); return; } h.b.show(p[0], p[1], p[2]);
+        if (u > 0) { h.b.face(q[0] - p[0], q[2] - p[2]); h.b.set(u < 0.08 && !h.fox ? 'start' : 'run', wall * 1.25 + i); } else { const near = cam.s > h.s - (h.fox ? 30 : 42); h.b.root.rotation.y = near ? Math.atan2(cam.eye[0] - p[0], cam.eye[2] - p[2]) : h.a; h.b.set(near ? 'idle' : h.fox ? 'low' : 'eat', wall * 0.8 + i * 1.9); } }); });
+  }
   function build(kit) {
     K = kit; T3 = K.T3; scene = K.scene; S = HL.byId;
     K.tex.puff = new T3.CanvasTexture((function () { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.45, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
-    buildSeen(); buildSigns();
+    buildSeen(); buildSigns(); buildWild();
   }
   return { build: build };
 })();
@@ -2900,6 +3010,13 @@ HL.Art = (function () {
     A.steps = (id, ring, color) => { const sub = HL.byId[id], sp = [0, 1, 2, 3, 4, 5].map(() => A.puff(color || 0x9a9382, 0.3)); V(id, (t, m) => { const c = sub.pos(t); sp.forEach((p, i) => { const ph = (t * 1.2 + i / 6) % 1, a = ring ? t * 0.9 + i * 1.05 : i * 2.1, rr = ring || 0.22; p.position.set(c[0] + Math.cos(a) * rr, c[1] - (sub.radius - 0.1) + 0.22 * ph, c[2] + Math.sin(a) * rr * 0.8); p.scale.setScalar(0.2 + 0.5 * ph); p.material.opacity = m * (1 - ph) * 0.8; }); }); };
     // a thing anyone can see, driven by how present its owner is: fn(obj, t, m, wall, st, cam)
     A.prop = (id, obj, fn) => { V(id, (t, m, cam, wall, st) => { fn(obj, t, m, wall, st, cam); }); return obj; };
+    // many copies of acquired models where a list says: [x, y, z, size, 0..1]; fit(a, modelSize) gives each one's scale. False if the models are not there
+    A.stand = (list, names, fit, tint) => { const Pp = HL.Props, ks = names.filter((n) => Pp && Pp.has(n)); if (!ks.length) return false; const o = new T3.Object3D(), c = new T3.Color();
+      ks.forEach((n, j) => { const L = list.filter((a, i) => i % ks.length === j); if (!L.length) return; const sz = Pp.size(n), im = new T3.InstancedMesh(Pp.geo(n), Pp.mat(tint), L.length);
+        L.forEach((a, i) => { const k = fit(a, sz); o.position.set(a[0], a[1] - 0.04, a[2]); o.rotation.y = a[4] * 6.28; o.scale.set(k[0], k[1], k[2]); o.updateMatrix(); im.setMatrixAt(i, o.matrix); const v = 0.82 + a[4] * 0.36; c.setRGB(v, v, v); im.setColorAt(i, c); });
+        im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.prop = n; add(im); }); return true; };
+    // a living animal, hidden until its moment; null if the models did not arrive, and the old stand-in is used
+    A.beast = (kind, o) => { const b = HL.Beast && HL.Beast.make(kind, o); if (!b) return null; add(b.root); b.hide(); return b; };
     A.grp = (x, y, z, parent) => { const g = new T3.Group(); g.position.set(x || 0, y || 0, z || 0); return add(g, parent); };
     A.flat = (tex, w, h, x, y, z, parent, opts) => { const m = new T3.Mesh(new T3.PlaneGeometry(w, h), new T3.MeshBasicMaterial(Object.assign({ map: tex, transparent: true, alphaTest: 0.35, side: T3.DoubleSide }, opts || {}))); m.position.set(x, y, z); return add(m, parent); };
     return A;
@@ -2920,7 +3037,7 @@ HL.World.register(2, function (K) {
   'use strict';
   const T3 = K.T3, A = HL.Art.make(K), P = HL.Art.P, V = A.V, W = K.W, C = HL.CASE, S = HL.byId;
   const { at, tan, sAt, smooth, clamp, lerp, rng } = HL, SD = C.SD, END = C.END, GATE = C.GATE, EFF = C.EFF, HILL = C.HILL;
-  const G = (route, s, side, up) => K.place(route, s, side, up || 0), lam = K.lam, q0 = rng(77), DS = { side: T3.DoubleSide };
+  const G = (route, s, side, up) => K.place(route, s, side, up || 0), lam = K.lam, q0 = rng(77), DS = { side: T3.DoubleSide }, beast = A.beast;
 
   /* ---------- painted surfaces ---------- */
   const tx = {
@@ -2989,9 +3106,13 @@ HL.World.register(2, function (K) {
   { const g = G(1, 7, 4.6); K.cyl(0.06, 0.08, 2.6, 6, lam(0xd8d2c2), 0, 1.3, 0, g); [['HARROW GREEN', 2.3, 0.2], ['NO THROUGH ROAD', 1.95, -0.25]].forEach((q) => { const b = K.mesh(new T3.PlaneGeometry(1.5, 0.26), new T3.MeshLambertMaterial({ map: board(192, 32, '#e9e4d4', '#1c1c1c', [q[0]]), side: T3.DoubleSide }), -0.7, q[1], 0, g); b.rotation.y = q[2]; }); }
   // sheep: they graze, and make room for someone you cannot see
   const sheep = []; { const wool = lam(0xd8d3c4), face = lam(0x1d1b1a), q = rng(21);
-    for (let i = 0; i < 11; i++) { const p = at(1, 46 + q() * 30, 5.2 + q() * 9, 0), g = A.grp(p[0], 0, p[2]); K.box(0.95, 0.55, 0.5, wool, 0, 0.62, 0, g); K.box(0.26, 0.26, 0.24, face, 0.56, 0.72, 0, g); [[-0.3, -0.16], [-0.3, 0.16], [0.3, -0.16], [0.3, 0.16]].forEach((l) => K.box(0.08, 0.36, 0.08, face, l[0], 0.18, l[1], g)); g.rotation.y = q() * 6.3; sheep.push({ g: g, p: [p[0], p[2]], a: g.rotation.y }); }
-    V('vshep', (t, m) => { const c = S.vshep.pos(t); sheep.forEach((sh, i) => { const dx = sh.p[0] - c[0], dz = sh.p[1] - c[2], d = Math.hypot(dx, dz) || 1, k = m * clamp(1.6 - d / 4.5, 0, 1); sh.g.position.x = sh.p[0] + dx / d * k * 1.6; sh.g.position.z = sh.p[1] + dz / d * k * 1.6; sh.g.rotation.y = lerp(sh.a, Math.atan2(-dz, dx), clamp(k * 2, 0, 1)); sh.g.position.y = k > 0.05 ? 0.05 * Math.abs(Math.sin(t * 9 + i)) : 0; }); }); A.breath('vshep', 0.55); }
+    for (let i = 0; i < 11; i++) { const p = at(1, 46 + q() * 30, 5.2 + q() * 9, 0), live = beast('sheep', { k: 0.9 + 0.25 * q() }); if (live) { const a = q() * 6.3; live.show(p[0], 0, p[2]); live.root.rotation.y = a; sheep.push({ b: live, p: [p[0], p[2]], a: a }); continue; } const g = A.grp(p[0], 0, p[2]); K.box(0.95, 0.55, 0.5, wool, 0, 0.62, 0, g); K.box(0.26, 0.26, 0.24, face, 0.56, 0.72, 0, g); [[-0.3, -0.16], [-0.3, 0.16], [0.3, -0.16], [0.3, 0.16]].forEach((l) => K.box(0.08, 0.36, 0.08, face, l[0], 0.18, l[1], g)); g.rotation.y = q() * 6.3; sheep.push({ g: g, p: [p[0], p[2]], a: g.rotation.y }); }
+    V('vshep', (t, m, cam, wall) => { const c = S.vshep.pos(t); sheep.forEach((sh, i) => { const dx = sh.p[0] - c[0], dz = sh.p[1] - c[2], d = Math.hypot(dx, dz) || 1, k = m * clamp(1.6 - d / 4.5, 0, 1);
+      if (sh.b) { const b = sh.b; b.root.position.set(sh.p[0] + dx / d * k * 1.6, 0, sh.p[1] + dz / d * k * 1.6); b.root.rotation.y = lerp(sh.a, Math.atan2(dx, dz), clamp(k * 2, 0, 1)); if (k > 0.05) b.set('leap', t * 1.5 + i * 0.4); else b.set('idle', wall * 0.8 + i * 1.7); return; } sh.g.position.x = sh.p[0] + dx / d * k * 1.6; sh.g.position.z = sh.p[1] + dz / d * k * 1.6; sh.g.rotation.y = lerp(sh.a, Math.atan2(-dz, dx), clamp(k * 2, 0, 1)); sh.g.position.y = k > 0.05 ? 0.05 * Math.abs(Math.sin(t * 9 + i)) : 0; }); }); A.breath('vshep', 0.55); }
 
+  // livestock that is only livestock: a horse and a donkey at the rail by the barn, cows in the orchard, each chewing in its own time
+  { const stock = [['horse', 1, 60, 17.2, -1.7, 1.0], ['donkey', 1, 64.5, 17.6, -1.3, 1.0], ['cow', 1, SD + 46, -13, 1.0, 1.0], ['cow', 1, SD + 52, -16, 2.4, 0.92], ['cow', 2, SD + 40, 16, 4.0, 1.0], ['dog', 1, 150, -9, 1.2, 0.9]].map((q) => { const b = beast(q[0], { k: q[5], tint: q[0] === 'dog' ? 0xc8a070 : 0xe0d0b8 }); if (!b) return null; const p = at(q[1], q[2], q[3], 0); b.show(p[0], HILL(p[2]), p[2]); b.root.rotation.y = q[4]; return { b: b, p: p, a: q[4], k: q[0] }; }).filter(Boolean);
+    K.anim.push((wall, t, cam) => stock.forEach((h, i) => { const d = Math.hypot(cam.eye[0] - h.p[0], cam.eye[2] - h.p[2]); h.b.root.visible = d < 90; if (d >= 90) return; const look = d < 16; if (look) h.b.root.rotation.y = Math.atan2(cam.eye[0] - h.p[0], cam.eye[2] - h.p[2]); else h.b.root.rotation.y = h.a; h.b.set(look ? 'idle' : h.k === 'dog' ? 'idle' : 'eat', wall * 0.8 + i * 2.3); })); }
   /* ---------- the street ---------- */
   function house(route, s, sd, dist, w, d, h, frontM, roofT, wallCol) {
     const g = G(route, s, sd * (dist + d / 2)); K.box(d, h, w, lam(wallCol || 0xbdb39c, tx.plaster), 0, h / 2, 0, g);
@@ -3000,11 +3121,13 @@ HL.World.register(2, function (K) {
     return g;
   }
   const fronts = [front(31, '#d6ccb2', '#3d5a44', 3), front(32, '#d9b9a8', '#5a2e2a', 1), front(33, '#c9c7b4', '#2e4460', 2), front(34, '#d8cfa2', '#4a3a2a', 0), front(35, '#cdbfae', '#33503a', 3)];
-  [[88, -1, 4.0, 0], [104.5, -1, 4.0, 1], [138, -1, 4.0, 2], [84, 1, 4.6, 3], [122, 1, 4.4, 4], [139, 1, 4.6, 1]].forEach((q, i) => { house(1, q[0], q[1], q[2], 7, 5.5, 4.1, fronts[q[3]], i % 2 ? tx.slate : tx.thatch); const p = at(1, q[0], q[1] * 2.2, 0); if (q[3] !== 3) A.pool(0xffb060, 2.6, p[0], 0.06, p[2], 0.22); });
+  // a timber-framed house on a plot, its front to the lane: true if the model could be had, and then nothing is painted
+  const lot = (name, route, s, sd, dist, k) => { const Pp = HL.Props; if (!Pp.has(name)) return false; const sz = Pp.size(name), g = G(route, s, sd * (dist + sz[2] * k / 2)); Pp.put(name, 0, 0, 0, sd > 0 ? -Math.PI / 2 : Math.PI / 2, k, g, 0xd8c4ac); return true; };
+  [[88, -1, 4.0, 0], [104.5, -1, 4.0, 1], [138, -1, 4.0, 2], [84, 1, 4.6, 3], [122, 1, 4.4, 4], [139, 1, 4.6, 1]].forEach((q, i) => { if (!lot(['house2', 'house1', 'house2', 'house1', 'house2', 'house1'][i], 1, q[0], q[1], q[2], [1.05, 1.2, 1.15, 1.25, 1.0, 1.15][i])) house(1, q[0], q[1], q[2], 7, 5.5, 4.1, fronts[q[3]], i % 2 ? tx.slate : tx.thatch); const p = at(1, q[0], q[1] * 2.2, 0); if (q[3] !== 3) A.pool(0xffb060, 2.6, p[0], 0.06, p[2], 0.22); });
   // the pub
   { const pubM = A.litMat(384, 160, (g, w, h) => { const q = rng(41); g.fillStyle = '#c9c0a6'; g.fillRect(0, 0, w, h); P.speck(g, w, h, ['rgba(0,0,0,.06)', 'rgba(255,255,255,.05)'], 1500, q, 1, 3); P.drips(g, w, h, q, 22, '40,34,22', 0.2); g.fillStyle = '#1f3a2c'; g.fillRect(0, 8, w, 30); P.text(g, 'THE GREEN MAN', w / 2, 23, 21, '#e0c878'); P.text(g, 'ALES · CIDER · STABLING', w / 2, 46, 9, '#3a2f24', 'normal'); [[24, 66], [104, 66], [240, 66], [320, 66]].forEach((r) => P.window(g, r[0], r[1], 48, 50, ['#ffd98a', '#d87a30'], '#2a3a2e', 3, 3)); g.fillStyle = '#1a1512'; g.fillRect(170, 56, 46, 104); g.save(); g.translate(174, 60); P.planks(g, 38, 100, q, 9, ['#2f4a38', '#2a4232'], 'rgba(0,0,0,.6)'); g.restore(); g.fillStyle = '#141414'; g.fillRect(290, 120, 26, 34); P.text(g, 'MAY EVE', 303, 130, 6, '#eee', 'normal'); P.text(g, 'ALL', 303, 139, 6, '#eee', 'normal'); P.text(g, 'WELCOME', 303, 148, 5, '#eee', 'normal'); },
       (g) => { [[24, 66], [104, 66], [240, 66], [320, 66]].forEach((r) => { const gr = g.createLinearGradient(0, r[1], 0, r[1] + 50); gr.addColorStop(0, '#ffd98a'); gr.addColorStop(1, '#c86a28'); g.fillStyle = gr; g.fillRect(r[0], r[1], 48, 50); }); g.fillStyle = '#6a5a2a'; g.fillRect(100, 14, 184, 18); }, 0.9);
-    house(1, 103, 1, 5.0, 13, 7, 4.6, pubM, tx.slate, 0xb8ae96); const pp = at(1, 103, 2.6, 0); A.pool(0xffb060, 5, pp[0], 0.06, pp[2], 0.3);
+    if (!lot('inn', 1, 103, 1, 5.0, 1.0)) house(1, 103, 1, 5.0, 13, 7, 4.6, pubM, tx.slate, 0xb8ae96); const pp = at(1, 103, 2.6, 0); A.pool(0xffb060, 5, pp[0], 0.06, pp[2], 0.3);
     const g = G(1, 95.2, 3.9); K.cyl(0.05, 0.05, 4.4, 6, ironM, 0.9, 2.2, 0, g); K.box(1.1, 0.06, 0.06, ironM, 0.4, 4.25, 0, g);
     const sg = A.grp(0, 4.2, 0, g), sm = new T3.MeshLambertMaterial({ side: T3.DoubleSide, emissive: 0x302818, map: A.tx(96, 128, (c, w, h) => { c.fillStyle = '#14261c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d8c070'; c.lineWidth = 3; c.strokeRect(4, 4, w - 8, h - 8); const q = rng(42); for (let i = 0; i < 60; i++) { c.fillStyle = ['#3d6a3a', '#5a8a48', '#2a4a2a'][(q() * 3) | 0]; const a = q() * 6.3, d = 16 + q() * 20; c.beginPath(); c.ellipse(48 + Math.cos(a) * d, 54 + Math.sin(a) * d, 7, 3.5, a, 0, 7); c.fill(); } c.fillStyle = '#c9b88a'; c.beginPath(); c.ellipse(48, 54, 15, 19, 0, 0, 7); c.fill(); c.fillStyle = '#14261c'; c.beginPath(); c.arc(42, 50, 2.5, 0, 7); c.arc(54, 50, 2.5, 0, 7); c.fill(); c.beginPath(); c.ellipse(48, 63, 5, 2.5, 0, 0, 7); c.fill(); P.text(c, 'THE GREEN MAN', 48, 108, 9, '#d8c070'); }) });
     K.mesh(new T3.PlaneGeometry(0.85, 1.1), sm, 0, -0.6, 0, sg); A.prop('vsign', sg, (o, t, m, wall) => { o.rotation.x = 0.06 * Math.sin(wall * 1.3) + m * 0.95 * Math.sin(t * 5.2); }); }
@@ -3014,13 +3137,19 @@ HL.World.register(2, function (K) {
     A.prop('vwell', bucket, (o, t, m) => { const y = 0.55 + 1.1 * m + 0.03 * Math.sin(t * 9) * m; o.position.y = y; o.rotation.z = 0.25 * m * Math.sin(t * 3.3); rope.scale.y = Math.max(0.05, 2.0 - y); rope.position.y = (2.0 + y) / 2; }); A.motes('vwell', { n: 5, color: 0xa8c8e0, size: 0.07, rise: -0.9, spread: 0.12, rate: 1.1, op: 0.8, dy: 0.5 }); }
   // the garden wall the cat comes off, and the cat
   K.ribbon(1, 106.5, 115.5, 3, [[2.5, 0, 0], [2.5, 1.45, 0.75], [2.85, 1.45, 1]], wallM, 2.5);
+  // one modelled tree standing in a group: true if it could be had, and then the trunk and ball of solids are not built
+  const tree = (name, x, y, z, hgt, parent, tint, wide) => { const Pp = HL.Props; if (!Pp.has(name)) return false; const sz = Pp.size(name), m = Pp.put(name, x, y, z, (x * 7 + z * 3) % 6.28, 1, parent || K.scene, tint == null ? 0xd8c4ac : tint); m.scale.set(hgt / sz[1] * (wide || 1), hgt / sz[1], hgt / sz[1] * (wide || 1)); return true; };
   const critter = (build) => { const g = A.grp(0, -50, 0); build(g); return g; };
   { const cat = critter((g) => { const m = new T3.MeshBasicMaterial({ color: 0x0a0a0c }); K.mesh(new T3.SphereGeometry(1, 8, 6).scale(0.34, 0.16, 0.14), m, 0, 0, 0, g); K.mesh(new T3.SphereGeometry(0.12, 7, 6), m, 0.36, 0.08, 0, g); [-0.05, 0.05].forEach((z) => { K.mesh(new T3.ConeGeometry(0.04, 0.1, 4), m, 0.38, 0.2, z, g); K.mesh(new T3.SphereGeometry(0.02, 5, 4), new T3.MeshBasicMaterial({ color: 0xc8ff7a, fog: false }), 0.46, 0.1, z, g); }); const tl = K.box(0.4, 0.04, 0.04, m, -0.5, 0.12, 0, g); tl.rotation.z = -0.5; [-0.2, 0.2].forEach((x) => K.box(0.05, 0.22, 0.05, m, x, -0.2, 0, g)); });
-    V('vcat', (t, m) => { if (m < 0.02) { cat.position.y = -50; return; } const c = S.vcat.pos(t), d = S.vcat.pos(t + 0.05); cat.position.set(c[0], c[1], c[2]); cat.rotation.y = Math.atan2(-(d[2] - c[2]), d[0] - c[0]); cat.rotation.z = 0.3 * Math.sin(t * 20); }); }
+    const live = beast('cat', { k: 1.15 }); if (live) cat.visible = false;
+    V('vcat', (t, m) => { if (live) { if (m < 0.02) { live.hide(); return; } const c = S.vcat.pos(t), d = S.vcat.pos(t + 0.05), sp = Math.hypot(d[0] - c[0], d[2] - c[2]) / 0.05; live.show(c[0], c[1] - 0.2, c[2]); live.face(d[0] - c[0], d[2] - c[2]); live.inner.rotation.x = -clamp((d[1] - c[1]) / 0.05 / Math.max(1.5, sp), -1, 1) * 0.9; live.set(sp > 0.3 ? 'walk' : 'idle', t * (sp > 0.3 ? 3.2 : 1)); return; }
+      if (m < 0.02) { cat.position.y = -50; return; } const c = S.vcat.pos(t), d = S.vcat.pos(t + 0.05); cat.position.set(c[0], c[1], c[2]); cat.rotation.y = Math.atan2(-(d[2] - c[2]), d[0] - c[0]); cat.rotation.z = 0.3 * Math.sin(t * 20); }); }
   const bird = (col, sc) => critter((g) => { const m = new T3.MeshBasicMaterial({ color: col, side: T3.DoubleSide }); K.mesh(new T3.SphereGeometry(1, 7, 5).scale(0.3 * sc, 0.13 * sc, 0.13 * sc), m, 0, 0, 0, g); g.userData.w = [-1, 1].map((sd) => { const w = A.grp(0, 0.03, 0, g); const pl = K.mesh(new T3.PlaneGeometry(0.22 * sc, 0.5 * sc), m, 0, 0, sd * 0.25 * sc, w); pl.rotation.x = Math.PI / 2; w.userData.sd = sd; return w; }); });
   const flap = (b, t, sp) => b.userData.w.forEach((w) => { w.rotation.x = w.userData.sd * 0.9 * Math.sin(t * sp); });
   { const ph = bird(0x6a3a1c, 1.25); K.box(0.5, 0.03, 0.05, new T3.MeshBasicMaterial({ color: 0x8a5a2a }), -0.5, 0, 0, ph); K.mesh(new T3.SphereGeometry(0.07, 6, 5), new T3.MeshBasicMaterial({ color: 0x1f4a3a }), 0.34, 0.06, 0, ph);
-    V('vpheas', (t, m) => { if (m < 0.02) { ph.position.y = -50; return; } const c = S.vpheas.pos(t), d = S.vpheas.pos(t + 0.05); ph.position.set(c[0], c[1], c[2]); ph.rotation.y = Math.atan2(-(d[2] - c[2]), d[0] - c[0]); flap(ph, t, 34); }); A.motes('vpheas', { n: 6, color: 0x7a6a4a, size: 0.1, rise: -1.6, spread: 0.5, rate: 1.4, op: 0.7 }); }
+    const live = beast('bird', { k: 0.72, tint: 0x9c5c36 }); if (live) ph.visible = false;
+    V('vpheas', (t, m) => { if (live) { if (m < 0.02) { live.hide(); return; } const c = S.vpheas.pos(t), d = S.vpheas.pos(t + 0.05); live.show(c[0], c[1] - 0.12, c[2]); live.face(d[0] - c[0], d[2] - c[2]); live.inner.rotation.x = -clamp((d[1] - c[1]) / 0.05 / 6, -0.7, 0.7); live.set('fly', t * 3.4); return; }
+      if (m < 0.02) { ph.position.y = -50; return; } const c = S.vpheas.pos(t), d = S.vpheas.pos(t + 0.05); ph.position.set(c[0], c[1], c[2]); ph.rotation.y = Math.atan2(-(d[2] - c[2]), d[0] - c[0]); flap(ph, t, 34); }); A.motes('vpheas', { n: 6, color: 0x7a6a4a, size: 0.1, rise: -1.6, spread: 0.5, rate: 1.4, op: 0.7 }); }
   // the cottage with the face at the pane
   { const sp = S.vface.pos(0), sc = sAt(41.4) + 9.6, wm = A.litMat(256, 160, (g, w, h) => { const q = rng(51); g.fillStyle = '#cfc6b0'; g.fillRect(0, 0, w, h); P.speck(g, w, h, ['rgba(0,0,0,.07)', 'rgba(255,255,255,.05)'], 1100, q, 1, 3); P.drips(g, w, h, q, 18, '40,34,22', 0.24); g.save(); g.translate(0, h - 24); P.courses(g, w, 24, q, 22, 12, ['#6f6a5e', '#7c776a', '#5e5a50'], '#2a2824'); g.restore(); g.fillStyle = '#2a211a'; g.fillRect(24, 52, 50, 108); g.save(); g.translate(29, 57); P.planks(g, 40, 103, q, 10, ['#4a2e2a', '#402826'], 'rgba(0,0,0,.55)'); g.restore(); P.window(g, 100, 60, 56, 62, ['#3a2e22', '#1a140e'], '#e7e0cc', 2, 3); P.window(g, 186, 66, 44, 50, null, '#e7e0cc', 2, 3); },
       (g) => { g.fillStyle = '#2a1c0e'; g.fillRect(100, 60, 56, 62); }, 0.7);
@@ -3083,9 +3212,12 @@ HL.World.register(2, function (K) {
     for (let s = SD + 10; s < END - 80; s += 6.5) [-1, 1].forEach((sd) => [6.2, 11.5, 17].forEach((d, j) => { if (q() < 0.2) return; const p = at(1, s + q() * 3, sd * (d + q() * 2.5), 0); if (['vwass', 'vswing', 'vkeep', 'vring', 'vbees'].every((id) => clear(p, id, 3.4))) apples.push([p[0], HILL(p[2]), p[2], 0.8 + q() * 0.5, q()]); }));
     for (let s = SD + 8; s < END - 60; s += 9) [-1, 1].forEach((sd) => { if (q() < 0.45) return; const p = at(2, s + q() * 4, sd * (7 + q() * 9), 0); if (s > SD + 60 && s < SD + 100 && sd > 0) return; yews.push([p[0], HILL(p[2]), p[2], 0.8 + q() * 0.6, q()]); });
     for (let i = 0; i < 46; i++) { const sd = q() < 0.5 ? -1 : 1, s = SD + 14 + q() * 135, p = at(2, s, sd * (3.6 + q() * 9), 0); if (s > SD + 62 && s < SD + 96 && sd > 0) continue; if (['vsext', 'vqueen', 'vmourn', 'vcand', 'vstagR'].every((id) => clear(p, id, 1.6))) graves.push([p[0], HILL(p[2]), p[2], 0.75 + q() * 0.5, q(), Math.atan2(-tan(2, s)[1], tan(2, s)[0]) + (q() - 0.5) * 0.4]); }
-    far(apples, new T3.CylinderGeometry(0.13, 0.2, 1.9, 6).translate(0, 0.95, 0), lam(0x3a2c22), (o, a) => { o.scale.setScalar(a[3]); o.rotation.y = a[4] * 6; });
-    far(apples, new T3.IcosahedronGeometry(1.5, 1).translate(0, 2.7, 0), lam(0xffffff, tx.apple), (o, a) => { o.scale.set(a[3] * 1.15, a[3] * 0.85, a[3] * 1.15); o.rotation.y = a[4] * 6; return [0.75 + a[4] * 0.3, 0.8 + a[4] * 0.25, 0.7]; });
-    far(yews, new T3.ConeGeometry(1.7, 6.2, 8).translate(0, 3.4, 0), lam(0xffffff, tx.yew), (o, a) => { o.scale.set(a[3], a[3] * (0.9 + a[4] * 0.4), a[3]); o.rotation.y = a[4] * 6; });
+    // orchard trees and churchyard yews are modelled trees where the models arrived, the old solids where they did not
+    if (!A.stand(apples, ['tree1', 'tree3', 'tree2'], (a, sz) => { const k = 4.6 * a[3] / sz[1]; return [k * 1.1, k, k * 1.1]; }, 0xd8c4ac)) {
+      far(apples, new T3.CylinderGeometry(0.13, 0.2, 1.9, 6).translate(0, 0.95, 0), lam(0x3a2c22), (o, a) => { o.scale.setScalar(a[3]); o.rotation.y = a[4] * 6; });
+      far(apples, new T3.IcosahedronGeometry(1.5, 1).translate(0, 2.7, 0), lam(0xffffff, tx.apple), (o, a) => { o.scale.set(a[3] * 1.15, a[3] * 0.85, a[3] * 1.15); o.rotation.y = a[4] * 6; return [0.75 + a[4] * 0.3, 0.8 + a[4] * 0.25, 0.7]; }); }
+    if (!A.stand(yews, ['pine3', 'pine1', 'pine4'], (a, sz) => [3.6 * a[3] / sz[0], 6.6 * a[3] * (0.9 + a[4] * 0.4) / sz[1], 3.6 * a[3] / sz[2]], 0x6a7868))
+      far(yews, new T3.ConeGeometry(1.7, 6.2, 8).translate(0, 3.4, 0), lam(0xffffff, tx.yew), (o, a) => { o.scale.set(a[3], a[3] * (0.9 + a[4] * 0.4), a[3]); o.rotation.y = a[4] * 6; });
     const insc = ['ELIAS THORNE|1802 · 1871', 'MERCY ASH|AGED 6 YEARS', 'JOB HARROW|1799 · 1866', 'HERE LIES|A STRANGER', 'ANN WREN|GONE BEFORE'].map((tt, i) => lam(0xffffff, A.tx(64, 96, (g, w, h) => { const z = rng(100 + i); g.fillStyle = '#7a786e'; g.fillRect(0, 0, w, h); P.speck(g, w, h, ['#8a887e', '#66645c', '#9a988c'], 500, z, 1, 3); P.blotch(g, w, h, z, 5, '170,170,80', 0.3, 10); P.drips(g, w, h, z, 5, '20,20,16', 0.3); const l = tt.split('|'); P.text(g, 'IN MEMORY OF', 32, 22, 5, '#2a2a26', 'normal'); P.text(g, l[0], 32, 36, 7, '#22221e'); P.text(g, l[1], 32, 48, 6, '#22221e', 'normal'); g.strokeStyle = '#3a3a34'; g.beginPath(); g.moveTo(32, 6); g.lineTo(32, 16); g.moveTo(28, 9); g.lineTo(36, 9); g.stroke(); })));
     graves.forEach((a, i) => { const m = K.box(0.62 * a[3], 1.0 * a[3], 0.12, insc[i % 5], a[0], a[1] + 0.45 * a[3], a[2]); m.rotation.set((a[4] - 0.5) * 0.25, a[5], (a[4] - 0.5) * 0.2); });
     for (let i = 0; i < 9; i++) { const sd = i % 2 ? 1 : -1, p = at(1, SD + 128 + i * 2.6, sd * (3.3 + (i % 3) * 1.6), 0); if (i === 4) continue; stones.push([p[0], HILL(p[2]), p[2], 1.3 + q() * 1.1, q()]); }
@@ -3097,9 +3229,9 @@ HL.World.register(2, function (K) {
   { const p = S.vbees.pos(0); [[-0.8, 0.3], [0.2, 0.9], [1.0, 0.1]].forEach((o) => hive([p[0] + o[0], 0, p[2] + o[1]]));
     const n = 44, geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.Float32BufferAttribute(new Float32Array(n * 3), 3)); const pm = new T3.PointsMaterial({ color: 0xe8c860, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }), pts = new T3.Points(geo, pm); pts.frustumCulled = false; K.scene.add(pts);
     V('vbees', (t, m, cam, wall) => { const a = geo.attributes.position; for (let i = 0; i < n; i++) { const r = 0.3 + 1.1 * m * (0.4 + 0.6 * Math.abs(Math.sin(i * 1.7))); a.setXYZ(i, p[0] + r * Math.sin(wall * (2 + i % 5) + i), p[1] - 0.3 + r * 0.7 * Math.sin(wall * (3 + i % 3) + i * 2), p[2] + r * Math.cos(wall * (2.5 + i % 4) + i * 3)); } a.needsUpdate = true; pm.opacity = 0.15 + 0.85 * m; }); }
-  { const p = S.vwass.pos(0), g = A.grp(p[0] - 0.9, HILL(p[2]), p[2]); K.cyl(0.24, 0.36, 2.4, 7, lam(0x3a2c22), 0, 1.2, 0, g); K.mesh(new T3.IcosahedronGeometry(2.3, 1), lam(0xffffff, tx.apple), 0, 3.5, 0, g).scale.y = 0.8; for (let i = 0; i < 7; i++) K.box(0.03, 0.5 + (i % 3) * 0.2, 0.01, lam([0xb8322a, 0xe6dfc8, 0xd9a52a][i % 3]), Math.cos(i) * 1.3, 2.3, Math.sin(i * 1.7) * 1.3, g);
+  { const p = S.vwass.pos(0), g = A.grp(p[0] - 0.9, HILL(p[2]), p[2]); if (!tree('tree2', 0, 0, 0, 5.6, g, null, 1.15)) { K.cyl(0.24, 0.36, 2.4, 7, lam(0x3a2c22), 0, 1.2, 0, g); K.mesh(new T3.IcosahedronGeometry(2.3, 1), lam(0xffffff, tx.apple), 0, 3.5, 0, g).scale.y = 0.8; } for (let i = 0; i < 7; i++) K.box(0.03, 0.5 + (i % 3) * 0.2, 0.01, lam([0xb8322a, 0xe6dfc8, 0xd9a52a][i % 3]), Math.cos(i) * 1.3, 2.3, Math.sin(i * 1.7) * 1.3, g);
     const bowl = K.cyl(0.22, 0.12, 0.16, 9, lam(0x6a4a2a), 0.9, 0.1, 0.5, g); A.prop('vwass', bowl, (o, t, m) => { o.position.y = 0.1 + 1.25 * m; o.rotation.z = 0.5 * m * Math.sin(t * 2.1); }); A.motes('vwass', { n: 7, color: 0xc8402a, size: 0.13, rise: -2.6, spread: 1.3, rate: 0.9, op: 0.95, dy: 2.2 }); }
-  { const p = S.vswing.pos(0), base = at(1, sAt(138.5) + 15, 3.0, 0), g = A.grp(base[0], 0, base[2]); const tp = at(1, sAt(138.5) + 15, 6.2, 0); K.cyl(0.26, 0.4, 4.6, 7, lam(0x3a2c22), tp[0] - base[0], 2.3, tp[2] - base[2], g); K.mesh(new T3.IcosahedronGeometry(2.8, 1), lam(0xffffff, tx.apple), tp[0] - base[0], 5.3, tp[2] - base[2], g); const bough = K.cyl(0.09, 0.14, 4.4, 6, lam(0x3a2c22), (tp[0] - base[0]) / 2, 3.9, (tp[2] - base[2]) / 2, g); bough.rotation.z = Math.PI / 2; bough.rotation.y = -Math.atan2(tp[2] - base[2], tp[0] - base[0]);
+  { const p = S.vswing.pos(0), base = at(1, sAt(138.5) + 15, 3.0, 0), g = A.grp(base[0], 0, base[2]); const tp = at(1, sAt(138.5) + 15, 6.2, 0); if (!tree('tree1', tp[0] - base[0], 0, tp[2] - base[2], 7.6, g, null, 1.2)) { K.cyl(0.26, 0.4, 4.6, 7, lam(0x3a2c22), tp[0] - base[0], 2.3, tp[2] - base[2], g); K.mesh(new T3.IcosahedronGeometry(2.8, 1), lam(0xffffff, tx.apple), tp[0] - base[0], 5.3, tp[2] - base[2], g); } const bough = K.cyl(0.09, 0.14, 4.4, 6, lam(0x3a2c22), (tp[0] - base[0]) / 2, 3.9, (tp[2] - base[2]) / 2, g); bough.rotation.z = Math.PI / 2; bough.rotation.y = -Math.atan2(tp[2] - base[2], tp[0] - base[0]);
     const sw = A.grp(0, 3.85, 0, g); [-0.22, 0.22].forEach((z) => K.box(0.025, 2.6, 0.025, lam(0x8a7a5a), 0, -1.3, z, sw)); K.box(0.2, 0.04, 0.56, woodM, 0, -2.6, 0, sw); sw.rotation.y = Math.atan2(-tan(1, sAt(138.5) + 15)[0], -tan(1, sAt(138.5) + 15)[1]);
     A.prop('vswing', sw, (o, t, m, wall) => { o.rotation.x = 0.04 * Math.sin(wall * 1.2) + m * 0.75 * Math.sin(t * 1.9); }); }
   { const fl = [0, 1, 2, 3, 4].map((i) => flame(0.9, 0, -50, 0, null, 0)); V('vtorch', (t, m) => fl.forEach((f, i) => { const c = at(1, sAt(140) + 30 + i * 2.2, -18 + 0.5 * (t - 134) - i * 1.4, 1.9 + 0.12 * Math.sin(t * 3 + i)); f.s.position.set(c[0], c[1], c[2]); f.o = m; })); }
@@ -3112,8 +3244,13 @@ HL.World.register(2, function (K) {
   A.breath('vpipe', 0.55); A.motes('vpipe', { n: 5, color: 0xf0e8d0, size: 0.05, rise: 0.5, spread: 0.5, rate: 0.7, op: 0.9, dy: 0.3 });
 
   /* ---------- church path ---------- */
-  { const rk = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => bird(0x08090b, 1)); V('vrooks', (t, m) => { const c = S.vrooks.pos(t), d = clamp(t - 123.2, 0, 6); rk.forEach((b, i) => { if (m < 0.02) { b.position.y = -50; return; } b.position.set(c[0] + Math.sin(i * 2.3) * (0.6 + d * 1.3), c[1] - 0.8 + Math.cos(i * 1.9) * 0.9 + d * 0.3 * (i % 3), c[2] + Math.cos(i * 3.1) * (0.6 + d * 1.1)); b.rotation.y = i * 0.9 + d; flap(b, t + i, 22); }); });
-    const p = S.vrooks.pos(123.2); K.cyl(0.3, 0.45, 3.6, 7, lam(0x2c2824), p[0], 1.8, p[2]); K.mesh(new T3.ConeGeometry(2.4, 5.5, 8), lam(0xffffff, tx.yew), p[0], 5.2, p[2]); }
+  { const lv = HL.Beast.has('bird') ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => beast('bird', { k: 0.72 + 0.12 * (i % 3), tint: 0x1c1d22 })) : null, rk = lv ? [] : [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => bird(0x08090b, 1));
+    V('vrooks', (t, m) => { const c = S.vrooks.pos(t), d = clamp(t - 123.2, 0, 6);
+      // each rook leaves the yew on its own widening spiral, climbing, nose along its own path
+      if (lv) { const at = (i, dd) => [c[0] + Math.sin(i * 2.3 + dd * (0.5 + 0.07 * i)) * (0.6 + dd * 1.5), c[1] - 0.8 + Math.cos(i * 1.9) * 0.9 + dd * (0.35 + 0.12 * (i % 3)), c[2] + Math.cos(i * 3.1 + dd * (0.5 + 0.07 * i)) * (0.6 + dd * 1.3)];
+        lv.forEach((b, i) => { if (m < 0.02) { b.hide(); return; } const p = at(i, d), q = at(i, d + 0.06); b.show(p[0], p[1], p[2]); b.face(q[0] - p[0], q[2] - p[2]); b.inner.rotation.z = 0.35 * Math.sin(i * 1.3 + d); b.set('fly', (t + i * 0.37) * (2.6 + 0.2 * (i % 4))); }); return; }
+      rk.forEach((b, i) => { if (m < 0.02) { b.position.y = -50; return; } b.position.set(c[0] + Math.sin(i * 2.3) * (0.6 + d * 1.3), c[1] - 0.8 + Math.cos(i * 1.9) * 0.9 + d * 0.3 * (i % 3), c[2] + Math.cos(i * 3.1) * (0.6 + d * 1.1)); b.rotation.y = i * 0.9 + d; flap(b, t + i, 22); }); });
+    const p = S.vrooks.pos(123.2); if (!tree('pine3', p[0], HILL(p[2]), p[2], 8.2, null, 0x6a7868, 0.85)) { K.cyl(0.3, 0.45, 3.6, 7, lam(0x2c2824), p[0], 1.8, p[2]); K.mesh(new T3.ConeGeometry(2.4, 5.5, 8), lam(0xffffff, tx.yew), p[0], 5.2, p[2]); } }
   { const p = S.vsext.pos(0), g = A.grp(p[0], 0, p[2]); const hole = K.mesh(new T3.PlaneGeometry(1.0, 2.1), new T3.MeshBasicMaterial({ color: 0x050403 }), 0, 0.05, 0, g); hole.rotation.x = -Math.PI / 2; hole.rotation.z = 0.4; K.mesh(new T3.SphereGeometry(1, 8, 5).scale(0.9, 0.42, 1.2), lam(0x4a3a2a), 1.25, 0.1, 0.2, g);
     const sp = A.grp(1.1, 0.5, 0.1, g); K.cyl(0.025, 0.025, 1.1, 5, woodM, 0, 0.45, 0, sp); K.box(0.2, 0.28, 0.02, ironM, 0, -0.16, 0, sp); sp.rotation.z = 0.25;
     A.prop('vsext', sp, (o, t, m) => { o.position.y = 0.5 + 0.35 * m * Math.abs(Math.sin(t * 2.6)); o.rotation.z = 0.25 + 0.5 * m * Math.sin(t * 2.6); }); A.motes('vsext', { n: 7, color: 0x5a4632, size: 0.14, rise: 1.5, spread: 0.7, rate: 0.85, op: 0.85, dy: -0.5, widen: 1 }); }
@@ -3372,7 +3509,7 @@ HL.World.register(3, function (K) {
   { const g = G(1, sa(91.8, 9), -4.2), cols = [0xc23a2a, 0x2f6a9a, 0xd9a52a, 0x2f8a52, 0xc23a2a, 0xd9a52a], objs = []; K.box(1.2, 0.03, 1.6, lam(0x7a8a9a), 0, 0.02, 0, g);
     cols.forEach((c, i) => { const p = at(1, sa(91.8, 9) - 0.4 + (i % 3) * 0.3, -4.2 + (i > 2 ? 0.3 : 0), 0.09 + (i === 4 ? 0.17 : 0)); objs.push(K.box(0.16, 0.16, 0.16, new T3.MeshLambertMaterial({ color: c, emissive: 0x0c0c0c, map: A.tx(32, 32, (cg) => { cg.fillStyle = '#fff'; cg.fillRect(0, 0, 32, 32); cg.strokeStyle = '#333'; cg.lineWidth = 3; cg.strokeRect(2, 2, 28, 28); P.text(cg, 'ABCXYZ'[i], 16, 17, 20, '#222'); }) }), p[0], p[1], p[2])); }); thrown('hblocks', objs, [0.45, 0.2, 0]);
     const mob = G(1, 214, 0, 2.6); [0, 1, 2, 3, 4].forEach((i) => { const st = K.mesh(new T3.OctahedronGeometry(0.07), lam([0x8a7a3a, 0x7a7a8a][i % 2]), Math.cos(i * 1.26) * 0.5, -0.3 - (i % 2) * 0.2, Math.sin(i * 1.26) * 0.5, mob); }); K.anim.push((w) => { mob.rotation.y = w * 0.4; }); }
-  { const rat = A.grp(0, -50, 0), rm = new T3.MeshBasicMaterial({ color: 0x14110e }); K.mesh(new T3.SphereGeometry(1, 7, 5).scale(0.16, 0.07, 0.07), rm, 0, 0, 0, rat); K.box(0.22, 0.012, 0.012, rm, -0.26, 0, 0, rat); V('hrat', (t, m) => { if (m < 0.02) { rat.position.y = -50; return; } const c = S.hrat.pos(t), d = S.hrat.pos(t + 0.1); rat.position.set(c[0], 0.07 + 0.015 * Math.abs(Math.sin(t * 30)), c[2]); rat.rotation.y = Math.atan2(-(d[2] - c[2]), d[0] - c[0]); }); }
+  { const rat = A.grp(0, -50, 0), rm = new T3.MeshBasicMaterial({ color: 0x14110e }); K.mesh(new T3.SphereGeometry(1, 7, 5).scale(0.16, 0.07, 0.07), rm, 0, 0, 0, rat); K.box(0.22, 0.012, 0.012, rm, -0.26, 0, 0, rat); const live = A.beast('rat', { k: 1 }); if (live) rat.visible = false; V('hrat', (t, m) => { if (live) { if (m < 0.02) { live.hide(); return; } const c = S.hrat.pos(t), d = S.hrat.pos(t + 0.1), sp = Math.hypot(d[0] - c[0], d[2] - c[2]) / 0.1; live.show(c[0], 0.01, c[2]); live.face(d[0] - c[0], d[2] - c[2]); live.set(sp > 0.25 ? 'run' : 'idle', t * (sp > 0.25 ? 1.6 : 1)); return; } if (m < 0.02) { rat.position.y = -50; return; } const c = S.hrat.pos(t), d = S.hrat.pos(t + 0.1); rat.position.set(c[0], 0.07 + 0.015 * Math.abs(Math.sin(t * 30)), c[2]); rat.rotation.y = Math.atan2(-(d[2] - c[2]), d[0] - c[0]); }); }
 
   /* ---------- the lifts ---------- */
   { const g = G(1, LIFT, 0); [-1, 1].forEach((sd) => { const d = K.mesh(new T3.PlaneGeometry(1.7, 2.3), new T3.MeshLambertMaterial({ map: A.tx(64, 96, (c) => { const r = rng(40 + sd); c.fillStyle = '#7c807e'; c.fillRect(0, 0, 64, 96); for (let i = 0; i < 180; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.1)'; c.fillRect(r() * 64, 0, 1, 96); } c.fillStyle = '#1a1a18'; c.fillRect(31, 0, 2, 96); c.strokeStyle = '#2a2a26'; c.lineWidth = 3; c.strokeRect(1, 1, 62, 94); P.drips(c, 64, 96, r, 8, '60,40,10', 0.3); }), side: T3.DoubleSide }), sd * 4.14, 1.15, 0.6, g); d.rotation.y = -sd * Math.PI / 2; });
@@ -4442,6 +4579,12 @@ HL.Cam = (function () {
     P.best = +store('hl_best2') || 0; showMe(); strip(); lcd(false);
     $('camGo').addEventListener('click', startCam);
     $('shutter').addEventListener('pointerdown', (e) => { e.preventDefault(); shoot(); });
+    /* held sideways it is a camera: the whole screen is the shutter, so it can be fired by feel with your eyes on the TV.
+       A web page is not given the phone's own buttons; a Bluetooth shutter remote that types a key is, so those keys fire it too. */
+    const sideways = () => !!(window.matchMedia && matchMedia('(orientation:landscape)').matches);
+    const immerse = () => { try { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); } catch (e) {} };
+    $('cam').addEventListener('pointerdown', (e) => { if (!P.live || !sideways() || e.isPrimary === false) return; if (e.target.closest && e.target.closest('button, a, input, form, .sheet, .veil')) return; e.preventDefault(); immerse(); shoot(); $('cam').classList.add('fired'); });
+    window.addEventListener('keydown', (e) => { if (!P.live || e.repeat) return; if (['Enter', ' ', 'Spacebar', 'AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown', 'Camera', 'MediaPlayPause'].indexOf(e.key) < 0) return; if (e.target && /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName || '')) return; e.preventDefault(); shoot(); });
     const z = (d) => { P.frac = clamp(P.frac + d, 0.2, 0.45); };
     $('zIn').addEventListener('click', () => z(-0.04)); $('zOut').addEventListener('click', () => z(0.04));
     const pts = {}; const dist = () => { const k = Object.keys(pts); return k.length < 2 ? 0 : Math.hypot(pts[k[0]].x - pts[k[1]].x, pts[k[0]].y - pts[k[1]].y); };
@@ -4464,16 +4607,19 @@ HL.Cam = (function () {
   const LIB = {
     three: 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
     peer: 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
-    qr: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'
+    qr: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
+    gltf: 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+    skel: 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js'
   };
   const load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });
-  const hash = (location.hash || '').replace('#', '');
+  let wait = null; const hash = (location.hash || '').replace('#', '');
   const phone = window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
   const role = hash === 'cast' ? 'cast' : hash === 'tv' ? 'tv' : hash === 'cam' ? 'cam' : phone ? 'cam' : 'tv';
   window.addEventListener('hashchange', () => location.reload());
   const company = () => { if (HL.G3 && window.THREE) HL.G3.load().catch(() => {}); };   // bodies and motions: fetched in the background, painted cards stand in until they arrive
   if (role === 'cast') load(LIB.three).then(() => HL.Casting.init());
-  else if (role === 'tv') Promise.all([load(LIB.three), load(LIB.peer), load(LIB.qr)]).then(() => HL.Props.load().catch(() => {})).then(() => { HL.TV.init(); company(); });   // scenery models first: the worlds are built around them
+  else if (role === 'tv') { wait = document.createElement('div'); wait.textContent = 'HOLLOW LINE · BRINGING IN THE SCENERY'; wait.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;background:#07090c;color:#cfd6dc;font:600 18px/1 system-ui,sans-serif;letter-spacing:.3em;text-align:center'; (document.body || document.documentElement).appendChild(wait);
+    Promise.all([load(LIB.three), load(LIB.peer), load(LIB.qr)]).then(() => Promise.all([load(LIB.gltf), load(LIB.skel)])).then(() => Promise.all([HL.Props.load().catch(() => {}), HL.Beast.load().catch(() => {})])).then(() => { if (wait) wait.remove(); HL.TV.init(); company(); }); }   // scenery and animals first: the worlds are built around them
   else { Promise.race([load(LIB.peer), new Promise((ok) => setTimeout(ok, 2500))]).then(() => HL.Cam.init()); load(LIB.three).then(company); }   // the phone only needs them to put a figure in a photograph
 })();
 </script>
