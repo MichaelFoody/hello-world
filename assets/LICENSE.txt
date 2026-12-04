@@ -2,3 +2,9 @@ Character models, outfits, hair and animations in this folder are by Quaternius 
 Universal Base Characters, Modular Character Outfits - Fantasy, Universal Animation Library 1 and 2 (standard versions).
 Licence: CC0 1.0 Universal, Public Domain Dedication. https://creativecommons.org/publicdomain/zero/1.0/
 They were resized and trimmed for this game.
+
+props.bin holds scenery models, resized and with their colours baked in, from:
+Kenney (https://kenney.nl): Train Kit, Furniture Kit, Graveyard Kit, Nature Kit, Watercraft Kit.
+KayKit by Kay Lousberg (https://kaylousberg.com): Furniture Bits, Restaurant Bits, Halloween Bits, Dungeon Remastered.
+Quaternius (https://quaternius.com): House Interior, Medieval Village, Stylized Nature, Survival packs.
+All released CC0 1.0 Universal, Public Domain Dedication.

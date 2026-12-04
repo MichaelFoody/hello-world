@@ -1808,6 +1808,209 @@ HL.Casting = (function () {
   return { init: init };
 })();
 
+/* ===== HOLLOW LINE · props: scenery that was modelled by other people =====
+   Low-poly models from Kenney, KayKit and Quaternius (all CC0, see assets/LICENSE.txt), packed into one file with their
+   colours baked into the vertices. Worlds ask for them by name and stand them along the track. */
+HL.Props = (function () {
+  'use strict';
+  let T3 = null; const st = { p: null, ready: false, man: null, buf: null, geo: {}, mats: {} }, PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function load() {
+    if (st.p) return st.p; T3 = window.THREE; const base = window.HL_ASSETS || 'assets/';
+    st.p = Promise.all([fetch(base + 'props.json').then((r) => r.json()), fetch(base + 'props.bin').then((r) => r.arrayBuffer())]).then((a) => { st.man = a[0]; st.buf = a[1]; st.ready = true; });
+    return st.p;
+  }
+  const has = (n) => st.ready && !!st.man[n], size = (n) => (has(n) ? st.man[n].s : [1, 1, 1]);
+  function geo(name) {
+    if (st.geo[name]) return st.geo[name]; if (!has(name)) return null; const m = st.man[name], q = new Int16Array(st.buf, m.o, m.v * 3), pos = new Float32Array(m.v * 3), hx = m.s[0] / 2, hy = m.s[1] / 2, hz = m.s[2] / 2;
+    for (let i = 0; i < m.v; i++) { pos[i * 3] = q[i * 3] / 32767 * hx; pos[i * 3 + 1] = q[i * 3 + 1] / 32767 * hy + hy; pos[i * 3 + 2] = q[i * 3 + 2] / 32767 * hz; }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(pos, 3)); g.setAttribute('normal', new T3.BufferAttribute(new Int8Array(st.buf, m.o + m.v * 6, m.v * 3), 3, true)); g.setAttribute('color', new T3.BufferAttribute(new Uint8Array(st.buf, m.o + m.v * 9, m.v * 3), 3, true));
+    g.setIndex(new T3.BufferAttribute(new Uint16Array(st.buf, m.io, m.i), 1)); g.computeBoundingSphere(); return (st.geo[name] = g);
+  }
+  const mat = (tint) => { const k = tint == null ? 0xffffff : tint; return st.mats[k] || (st.mats[k] = new T3.MeshLambertMaterial({ vertexColors: true, color: k })); };
+  function put(name, x, y, z, yaw, k, parent, tint) {
+    const g = geo(name); if (!g) return null; const m = new T3.Mesh(g, mat(tint)); m.position.set(x, y, z); m.rotation.y = yaw || 0; if (k && k !== 1) m.scale.setScalar(k); m.castShadow = true; m.receiveShadow = true; m.userData.prop = name; if (parent) parent.add(m); return m;
+  }
+  const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+  /* someone who stands things along a track, and will not stand one where something already is.
+     Before each placing it looks straight down at the spot: bare ground near the level of the rails is free, anything else is taken. */
+  function dresser(K, o) {
+    o = o || {}; const ray = new T3.Raycaster(), down = new T3.Vector3(0, -1, 0), from = new T3.Vector3(), wp = new T3.Vector3(), top = o.top || 25, lo = o.lo == null ? -1.2 : o.lo, hi = o.hi == null ? 0.45 : o.hi; let targets = null, made = 0;
+    const tg = () => { if (targets) return targets; targets = []; K.scene.updateMatrixWorld(true); K.scene.traverse((m) => { if (m.isMesh && m.visible && m.material && m.material.isMeshLambertMaterial && !m.material.transparent) targets.push(m); }); return targets; };
+    const probe = (x, yRef, z) => { from.set(x, yRef + top, z); ray.set(from, down); ray.far = top + 3; const h = ray.intersectObjects(tg(), false)[0]; if (!h) return null; const dy = h.point.y - yRef; return dy < lo || dy > hi ? null : h.point.y; };
+    const free = (x, yRef, z, r) => { const y0 = probe(x, yRef, z); if (y0 == null) return null; for (let i = 0; i < 3; i++) { const y = probe(x + Math.cos(i * 2.094) * r, yRef, z + Math.sin(i * 2.094) * r); if (y == null || Math.abs(y - y0) > 0.45) return null; } return y0; };
+    // nothing may stand on either road: after the fork a thing placed beside one road can land on the other
+    let line = null; const rails = () => { if (line) return line; line = []; const E = (HL.CASE && HL.CASE.END) || 470; for (let r = 1; r <= 2; r++) for (let s = 0; s <= E + 6; s += 1) line.push(HL.xz(r, s)); return line; };
+    const onLine = (x, z, d) => { const L = rails(), d2 = d * d; for (let i = 0; i < L.length; i++) { const dx = L[i][0] - x, dz = L[i][1] - z; if (dx * dx + dz * dz < d2) return true; } return false; };
+    function at(name, route, s, side, q) {
+      q = q || {}; if (!has(name)) return null; const g = K.place(route, s, side, q.up || 0); let y = 0;
+      if (o.clear && q.check !== false) { g.updateMatrixWorld(true); g.getWorldPosition(wp); const sz = size(name); if (onLine(wp.x, wp.z, o.clear + (q.away != null ? q.away : Math.min(1.6, Math.max(sz[0], sz[2]) * 0.42 * (q.k || 1))))) { if (g.parent) g.parent.remove(g); return null; } }
+      if (q.check !== false) { g.updateMatrixWorld(true); g.getWorldPosition(wp); const sz = size(name), y0 = free(wp.x, wp.y - (q.up || 0), wp.z, q.r || Math.max(sz[0], sz[2]) * 0.42 * (q.k || 1)); if (y0 == null) { if (g.parent) g.parent.remove(g); return null; } y = y0 - wp.y + (q.up || 0); }
+      const m = put(name, 0, y, 0, (q.yaw || 0) * PI / 180, q.k || 1, g, q.tint != null ? q.tint : o.tints && o.tints[name] != null ? o.tints[name] : o.tint); m.userData.dressed = 1; m.updateMatrixWorld(true); if (targets) targets.push(m); made++; return m;
+    }
+    function scatter(q) {
+      const rnd = rng(q.seed || 1); let n = 0;
+      for (let i = 0; i < q.n * 5 && n < q.n; i++) {
+        const s = lerp(q.s0, q.s1, rnd()), sd = (q.both === false ? 1 : rnd() < 0.5 ? -1 : 1) * lerp(q.side[0], q.side[1], Math.pow(rnd(), q.bias || 1)), nm = q.names[Math.floor(rnd() * q.names.length)], yaw = rnd() * 360, k = lerp(q.k ? q.k[0] : 0.85, q.k ? q.k[1] : 1.2, rnd());
+        if (q.skip && q.skip.some((r) => s > r[0] && s < r[1])) continue; if (at(nm, q.route, s, sd, { yaw: q.yaw == null ? yaw : q.yaw + (sd < 0 ? 180 : 0), k: k, r: q.r, tint: q.tint, away: q.away })) n++;
+      }
+      return n;
+    }
+    // a run of the same piece end to end beside the track (a fence, a wall)
+    function run(name, route, s0, s1, side, q) { q = q || {}; const L = size(name)[0] * (q.k || 1); for (let s = s0; s < s1; s += L * (q.gap || 1)) at(name, route, s + L / 2, side, { yaw: 90, k: q.k, check: q.check, tint: q.tint }); }
+    return { at: at, scatter: scatter, run: run, count: () => made };
+  }
+
+  /* Hundreds of separate props are hundreds of draw calls, and as many again once they cast shadows. Everything a dresser
+     stood (nothing else: those never move) is welded into one mesh per patch of ground, its tint folded into its colours. */
+  function bake(scene, cell, keyOf) {
+    cell = cell || 44; scene.updateMatrixWorld(true); const bins = {}, list = [], nm = new T3.Matrix3(), v = new T3.Vector3(); let made = 0;
+    scene.traverse((m) => { if (m.isMesh && m.userData.dressed) list.push(m); });
+    list.forEach((m) => { const e = m.matrixWorld.elements, k = (keyOf ? keyOf(e[12], e[14]) : '') + Math.floor(e[12] / cell) + ',' + Math.floor(e[14] / cell); (bins[k] || (bins[k] = [])).push(m); });
+    const weld = (part, nv, ni) => {
+      const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), idx = new Uint16Array(ni); let vo = 0, io = 0;
+      part.forEach((m) => {
+        const g = m.geometry, pa = g.attributes.position.array, na = g.attributes.normal.array, ca = g.attributes.color.array, ix = g.index.array, n = pa.length / 3, M = m.matrixWorld, c = m.material.color; nm.getNormalMatrix(M);
+        for (let i = 0; i < n; i++) {
+          v.set(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]).applyMatrix4(M); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
+          v.set(na[i * 3], na[i * 3 + 1], na[i * 3 + 2]).applyMatrix3(nm).normalize(); nor[(vo + i) * 3] = Math.round(v.x * 127); nor[(vo + i) * 3 + 1] = Math.round(v.y * 127); nor[(vo + i) * 3 + 2] = Math.round(v.z * 127);
+          col[(vo + i) * 3] = Math.min(255, ca[i * 3] * c.r); col[(vo + i) * 3 + 1] = Math.min(255, ca[i * 3 + 1] * c.g); col[(vo + i) * 3 + 2] = Math.min(255, ca[i * 3 + 2] * c.b);
+        }
+        for (let i = 0; i < ix.length; i++) idx[io + i] = ix[i] + vo; vo += n; io += ix.length;
+      });
+      const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(pos, 3)); g.setAttribute('normal', new T3.BufferAttribute(nor, 3, true)); g.setAttribute('color', new T3.BufferAttribute(col, 3, true)); g.setIndex(new T3.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+      const o = new T3.Mesh(g, mat(null)); o.castShadow = true; o.receiveShadow = true; o.userData.prop = 'welded'; scene.add(o); made++;
+    };
+    Object.keys(bins).forEach((k) => { let part = [], nv = 0, ni = 0; bins[k].forEach((m) => { const n = m.geometry.attributes.position.count; if (nv + n > 65000) { weld(part, nv, ni); part = []; nv = 0; ni = 0; } part.push(m); nv += n; ni += m.geometry.index.count; }); if (part.length) weld(part, nv, ni); });
+    list.forEach((m) => { const p = m.parent; if (!p) return; p.remove(m); if (p.isGroup && !p.children.length && p.parent) p.parent.remove(p); });
+    return { from: list.length, to: made };
+  }
+
+  /* the things everyone rides */
+  function trolley(nose, plank) {
+    if (!has('flatbed')) return null;
+    const D = 0.82, Z = -1.5, F = -3.8, iron = new T3.MeshLambertMaterial({ color: 0x2a2f34 }), bx = (w, h, d, x, y, z, m) => { const o = new T3.Mesh(new T3.BoxGeometry(w, h, d), m || iron); o.position.set(x, y, z); o.receiveShadow = true; nose.add(o); return o; };
+    put('flatbed', 0, -0.06, Z, 0, 1, nose, 0x857a6c).castShadow = false;
+    if (plank) { const t = plank.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(2, 5); const m = new T3.Mesh(new T3.PlaneGeometry(1.88, 4.74), new T3.MeshLambertMaterial({ map: t, color: 0xa39078 })); m.rotation.x = -PI / 2; m.position.set(0, D + 0.008, Z); m.receiveShadow = true; nose.add(m); }
+    // a low rail across the front, the lamp on its left post, a brake lever by the right hand
+    [-0.98, 0.98].forEach((x) => bx(0.08, 0.34, 0.08, x, D + 0.15, F)); bx(2.04, 0.06, 0.06, 0, D + 0.31, F); bx(2.1, 0.1, 0.12, 0, D + 0.02, F - 0.06, new T3.MeshLambertMaterial({ color: 0x3a2c20 }));
+    const lv = new T3.Mesh(new T3.CylinderGeometry(0.022, 0.03, 1.0, 6), iron); lv.position.set(0.92, D + 0.45, -2.95); lv.rotation.x = 0.3; nose.add(lv); const kn = new T3.Mesh(new T3.SphereGeometry(0.05, 8, 6), new T3.MeshLambertMaterial({ color: 0x5a1c16 })); kn.position.set(0.92, D + 0.93, -2.8); nose.add(kn);
+    put('lantern', -0.98, D + 0.32, F, 0.4, 0.9, nose).castShadow = false;
+    // what the line still carries
+    const load = [['crate', 0.5, -3.32, 0.22, 0.6, 0x9c9282], ['bags', -0.42, -3.28, 2.2, 0.62, 0xb0a696], ['trunkM', -0.66, -2.56, 0.1, 0.66, 0xa89a88], ['barrel', 0.62, -2.62, 0.7, 0.46, 0xa89a88]];
+    load.forEach((q) => { const o = put(q[0], q[1], D, q[2], q[3], q[4], nose, q[5]); if (o) o.castShadow = false; });
+    const sh = put('shovel', 0.02, D + 0.03, -2.72, 0.5, 1, nose, 0xa09484); if (sh) { sh.rotation.set(-1.27, 0, 0.06); sh.castShadow = false; }
+    return { lamp: [-0.98, D + 0.52, F + 0.04], front: -F };
+  }
+  const legM = () => st.mats.leg || (st.mats.leg = new T3.MeshLambertMaterial({ color: 0x8c9296 }));
+  function legs(parent, k, lift, cast) { [[-0.44, -0.9], [0.44, -0.9], [-0.44, 0.9], [0.44, 0.9]].forEach((q) => { const c = new T3.Mesh(new T3.CylinderGeometry(0.022, 0.022, lift + 0.08, 6), legM()); c.position.set(q[0] * k, lift / 2, q[1] * k); const w = new T3.Mesh(new T3.CylinderGeometry(0.055, 0.055, 0.04, 8), legM()); w.rotation.z = PI / 2; w.position.set(q[0] * k, 0.055, q[1] * k); c.castShadow = w.castShadow = !!cast; parent.add(c); parent.add(w); }); }
+  // the bed you ride: its head is behind you, its foot ahead
+  function rideBed(ride, wool) {
+    if (!has('bed')) return null; const g = new T3.Group(); g.position.set(0, 0, -1.55); ride.add(g); put('bed', 0, 0.3, 0, PI, 1.15, g, 0xa4aca0).castShadow = false; legs(g, 1.15, 0.3, false);
+    // your own legs under the blanket: knees nearest, toes up at the far end, the wool hanging over both sides
+    const NX = 18, NZ = 26, pos = [], uv = [], idx = [], sm = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, top = 0.815;
+    for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+      const u = i / NX, v = j / NZ, x0 = (u - 0.5) * 1.46, z = 0.78 - v * 2.06, ax = Math.abs(x0), over = Math.max(0, ax - 0.57), far = Math.max(0, -1.16 - z);
+      const splay = 0.16 + 0.05 * sm((0.3 - z) / 1.2), leg = Math.exp(-Math.pow((ax - splay) / 0.105, 2)), end = sm((z + 1.02) / 0.14);
+      const lie = (0.085 + 0.05 * sm((z + 0.1) / 0.7) + 0.1 * Math.exp(-Math.pow((z + 0.86) / 0.15, 2))) * end, rumple = 0.008 * Math.sin(x0 * 23 + z * 7) + 0.006 * Math.sin(z * 31 - x0 * 9);
+      const x = Math.sign(x0) * (Math.min(ax, 0.57) + over * 0.12), y = top + leg * lie + rumple * (1 - leg) - over * 2.3 - far * 3.2 + 0.02 * sm(over * 14) * Math.sin(z * 9);
+      pos.push(x, y, Math.max(z, -1.16) - far * 0.15); uv.push(u, v);
+    }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const bg = new T3.BufferGeometry(); bg.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); bg.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); bg.setIndex(idx); bg.computeVertexNormals();
+    const bl = new T3.Mesh(bg, new T3.MeshLambertMaterial({ map: wool || null, color: wool ? 0xc2c2b8 : 0x8c9a9a, side: T3.DoubleSide })); bl.receiveShadow = true; g.add(bl);
+    // a drip on its stand at your right hand, the line running down under the blanket
+    const steel = new T3.MeshLambertMaterial({ color: 0xa8acae, emissive: 0x101112 }), dr = new T3.Group(); dr.position.set(0.8, 0, -0.42); g.add(dr);
+    const cy = (r, h, x, y, z, m, rz) => { const o = new T3.Mesh(new T3.CylinderGeometry(r, r, h, 6), m || steel); o.position.set(x, y, z); if (rz) o.rotation.z = rz; dr.add(o); return o; };
+    cy(0.013, 1.62, 0, 1.2, 0); cy(0.009, 0.3, 0, 2.0, 0, steel, PI / 2); cy(0.02, 0.1, 0, 0.44, 0);
+    const sw = new T3.Group(); sw.position.set(-0.11, 1.99, 0); dr.add(sw);
+    const glass = new T3.MeshLambertMaterial({ color: 0xb8c8c0, emissive: 0x1c2420, transparent: true, opacity: 0.78 }), bt = new T3.Mesh(new T3.CylinderGeometry(0.043, 0.043, 0.17, 8), glass); bt.position.y = -0.14; sw.add(bt);
+    const nk = new T3.Mesh(new T3.CylinderGeometry(0.014, 0.03, 0.05, 6), glass); nk.position.y = -0.25; sw.add(nk); const lb = new T3.Mesh(new T3.CylinderGeometry(0.0445, 0.0445, 0.07, 8, 1, true), new T3.MeshLambertMaterial({ color: 0xd8d2b8 })); lb.position.y = -0.13; sw.add(lb);
+    const hk = new T3.Mesh(new T3.CylinderGeometry(0.004, 0.004, 0.05, 4), steel); hk.position.y = -0.03; sw.add(hk);
+    const line = new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3([new T3.Vector3(-0.11, 1.72, 0), new T3.Vector3(-0.13, 1.4, 0.03), new T3.Vector3(-0.2, 1.05, 0.14), new T3.Vector3(-0.3, 0.9, 0.3), new T3.Vector3(-0.5, 0.84, 0.42)]), 14, 0.0045, 4), new T3.MeshLambertMaterial({ color: 0xc8c4a8, emissive: 0x2a2820 })); dr.add(line);
+    g.userData.drip = sw; return g;
+  }
+  // a bed in a ward: head to the wall, on tall legs with castors, sometimes with someone's shape under the blanket
+  function wardBed(g, sd, hump, tint) {
+    if (!has('bed')) return null; const b = new T3.Group(); b.rotation.y = -sd * PI / 2; g.add(b); put('bed', 0, 0.28, 0, 0, 1, b, tint == null ? 0xa4aca0 : tint); legs(b, 1, 0.28, true);
+    if (hump) { const h = new T3.Mesh(new T3.SphereGeometry(0.3, 8, 6), new T3.MeshLambertMaterial({ color: 0x5c4a3e })); h.scale.set(1.15, 0.5, 2.6); h.position.set(0, 0.64, 0.2); h.castShadow = true; b.add(h); }
+    put('nightstand', sd * 0.72, 0, -0.95, -sd * PI / 2, 1, g, tint == null ? 0xa4aca0 : tint); return b;
+  }
+  return { load: load, has: has, size: size, geo: geo, mat: mat, put: put, dresser: dresser, bake: bake, trolley: trolley, rideBed: rideBed, wardBed: wardBed, rng: rng, st: st };
+})();
+
+/* ===== HOLLOW LINE · set dressing: the acquired models, stood along each track =====
+   Run once per world after its own scenery is built. Every placing is checked against what is already there (see HL.Props.dresser). */
+HL.Dress = (function () {
+  'use strict';
+  const P = () => HL.Props;
+  // Wren Hollow: a night railway through pines, a halt, a tunnel on one road and a trestle over the mere on the other
+  function wren(K) {
+    if (!P().has('pine1')) return; const SD = HL.CASE.SD, END = HL.CASE.END, TUN = [SD + 68, SD + 208], LAKE = [SD + 58, SD + 210], COLD = 0x8e9eb6, D = P().dresser(K, { tint: COLD, clear: 2.2, tints: { grass1: 0x33463a, grass2: 0x33463a, crates: 0x6c7890, crate: 0x6c7890, barrels: 0x7a869c, rock2: 0x5c687c, rock4: 0x5c687c, rock1: 0x5c687c, rock3: 0x5c687c } }), road = [[141, 153]];
+    D.at('wagonCoal', 1, 206, 5.6, { yaw: 0 }); D.at('wagon', 1, 212.5, 5.6, { yaw: 0 }); D.at('wagonBox', 1, 96, -6.2, { yaw: 0 });
+    [[143.5, 4.6], [150.5, -4.6]].forEach((q) => D.at('lanternPost', 1, q[0], q[1], {}));
+    D.scatter({ names: ['crates', 'barrel', 'crate', 'barrels', 'logs'], route: 1, s0: 186, s1: 222, side: [3.4, 8], n: 9, seed: 11, k: [0.8, 1.05] });
+    D.scatter({ names: ['pine1', 'pine2', 'pine3', 'pine4', 'pine1', 'pine3', 'dead1', 'birch1'], route: 1, s0: 4, s1: SD - 4, side: [7, 36], n: 70, seed: 21, k: [0.8, 1.4], bias: 1.4, skip: road, r: 1.3, away: 4.8 });
+    D.scatter({ names: ['bush1', 'bush2', 'grass1', 'grass2', 'grass1', 'rock2', 'rock4', 'stump', 'bushB'], route: 1, s0: 4, s1: SD - 2, side: [2.9, 10], n: 80, seed: 31, k: [0.8, 1.5], skip: road });
+    D.scatter({ names: ['rock1', 'rock3', 'trunk', 'logs'], route: 1, s0: 10, s1: SD - 6, side: [7, 24], n: 16, seed: 41, k: [0.8, 1.5], skip: road });
+    [1, 2].forEach((r) => { const stop = r === 1 ? TUN : LAKE;
+      D.scatter({ names: ['pine1', 'pine2', 'pine3', 'pine4', 'dead2'], route: r, s0: SD + 2, s1: END - 4, side: [6.5, 34], n: 46, seed: 51 + r, k: [0.8, 1.4], bias: 1.3, skip: [stop], r: 1.3, away: 4.8 });
+      D.scatter({ names: ['bush1', 'bush2', 'grass1', 'grass2', 'rock2', 'rock4', 'rock1', 'stump'], route: r, s0: SD + 2, s1: END - 4, side: [2.9, 11], n: 46, seed: 61 + r, k: [0.8, 1.5], skip: [stop] }); });
+    // the mere: things that sit on the water, well below the rails
+    const Wt = P().dresser(K, { tint: COLD, lo: -9, hi: -0.6, clear: 2.4 });
+    Wt.scatter({ names: ['lily', 'lily', 'lily', 'rock4'], route: 2, s0: LAKE[0] + 6, s1: LAKE[1] - 6, side: [3.5, 22], n: 46, seed: 71, k: [0.8, 1.6] });
+    Wt.at('boat', 2, LAKE[0] + 34, 8.5, { yaw: 25 }); Wt.at('boat2', 2, LAKE[0] + 96, -7.5, { yaw: 200 }); Wt.at('boat', 2, LAKE[1] - 30, 12, { yaw: 100 });
+  }
+  // Harrow Green: a village at dusk, a green, an orchard road and a church path, a hill with a fire on it
+  function village(K) {
+    if (!P().has('house1')) return; const SD = HL.CASE.SD, END = HL.CASE.END, WARM = 0xd8c4ac, D = P().dresser(K, { tint: WARM, clear: 2.2 });
+    D.scatter({ names: ['house1', 'house2', 'house3', 'house4', 'inn', 'house1'], route: 1, s0: 14, s1: SD - 10, side: [17, 34], n: 11, seed: 12, k: [0.9, 1.15], yaw: 90, r: 4.5 });
+    D.at('mill', 1, 118, -42, { r: 5 }); D.at('gazebo', 1, 158, -13, {});
+    D.scatter({ names: ['market1', 'market2', 'cart', 'barrelV', 'crateV', 'bags', 'hay', 'keg'], route: 1, s0: 128, s1: 168, side: [4.5, 13], n: 12, seed: 22, k: [0.9, 1.05] });
+    D.scatter({ names: ['keg', 'barrels', 'tableMed', 'benchV', 'crates', 'cauldron'], route: 1, s0: 184, s1: 212, side: [4, 10], n: 8, seed: 32, k: [0.9, 1.05] });
+    D.scatter({ names: ['hay', 'haybale', 'cart', 'bags', 'barrelV', 'logs'], route: 1, s0: 4, s1: 124, side: [4, 15], n: 14, seed: 42, k: [0.9, 1.1] });
+    D.scatter({ names: ['tree1', 'tree2', 'tree3', 'birch1', 'birch2'], route: 1, s0: 2, s1: SD - 4, side: [8, 34], n: 34, seed: 52, k: [0.8, 1.3], bias: 1.3, r: 1.4, away: 3.4 });
+    D.scatter({ names: ['bush1', 'bushB', 'flowers', 'flowers', 'grass1', 'grass2', 'bush2', 'flowers'], route: 1, s0: 2, s1: SD - 2, side: [2.9, 10], n: 80, seed: 62, k: [0.8, 1.5] });
+    // the orchard road
+    D.scatter({ names: ['tree1', 'tree3', 'tree2'], route: 1, s0: SD + 4, s1: END - 46, side: [4.5, 20], n: 44, seed: 72, k: [0.75, 1.05], r: 1.4, away: 3.4 });
+    D.scatter({ names: ['haybale', 'hay', 'barrelV', 'crateV', 'cart', 'bush1', 'flowers', 'grass1', 'logs'], route: 1, s0: SD + 4, s1: END - 46, side: [3, 12], n: 34, seed: 82, k: [0.85, 1.3] });
+    // the church path
+    D.scatter({ names: ['grave1', 'grave2', 'grave3', 'grave4', 'cross', 'grave1', 'mound', 'grave2'], route: 2, s0: SD + 6, s1: END - 46, side: [3.2, 15], n: 54, seed: 92, k: [0.9, 1.25], yaw: 90 });
+    D.scatter({ names: ['crypt', 'dead1', 'dead2', 'dead3', 'deadTreeH', 'lanternPost', 'birch2'], route: 2, s0: SD + 6, s1: END - 46, side: [5, 26], n: 22, seed: 102, k: [0.85, 1.2], r: 1.6 });
+    D.scatter({ names: ['bush2', 'grass1', 'grass2', 'rock4', 'flowers'], route: 2, s0: SD + 4, s1: END - 46, side: [2.9, 10], n: 30, seed: 112, k: [0.8, 1.4] });
+    // the hill
+    [1, 2].forEach((r) => { D.scatter({ names: ['firebasket', 'logs', 'haybale', 'keg', 'barrels'], route: r, s0: END - 44, s1: END - 4, side: [4, 12], n: 9, seed: 120 + r, k: [0.9, 1.1] }); D.scatter({ names: ['tree2', 'bush1', 'grass1', 'rock1'], route: r, s0: END - 44, s1: END - 2, side: [8, 30], n: 14, seed: 130 + r, k: [0.8, 1.3] }); });
+  }
+  // Fenmoor General: rooms and corridors. Things stand against the walls; the bed needs the middle.
+  function hospital(K, H) {
+    if (!P().has('bed')) return; const SD = HL.CASE.SD, END = HL.CASE.END, SICK = 0xb6b6a4, D = P().dresser(K, { tint: SICK, top: 2.0, lo: -0.15, hi: 0.12 }), HW = H.HW;
+    const wall = (name, route, s, sd, q) => D.at(name, route, s, sd * (HW(route, s) - (q && q.off != null ? q.off : 0.55)), Object.assign({ yaw: sd > 0 ? -90 : 90 }, q || {}));
+    // reception
+    [['couch', 20, 1], ['plant', 23.2, 1], ['chair', 27.4, 1], ['coatrack', 30, 1], ['bookshelf', 33, 1], ['bench', 37.5, 1], ['plant2', 46, 1], ['lampStand', 17.2, 1], ['trash', 15.6, 1], ['box', 43.6, 1], ['boxOpen', 42.4, 1],
+      ['bench', 19.5, -1], ['bench', 23.5, -1], ['plant', 15.8, -1], ['cabinet', 47, -1], ['trash2', 29.5, -1], ['sideTable', 26.4, -1]].forEach((q) => wall(q[0], 1, q[1], q[2]));
+    D.at('tableR', 1, 25.4, 4.3, {}); D.at('chair', 1, 24.2, 4.2, { yaw: 180 }); D.at('radio', 1, 25.4, 4.3, { up: 0.78, check: false });
+    // corridors: the clutter of a place closed in a hurry
+    const clutter = ['box', 'boxOpen', 'trash', 'stool', 'box', 'sideTable', 'firstaid', 'crateFood', 'chair', 'trash2'];
+    [[52, 96], [122, 148], [188, 202]].forEach((r, i) => D.scatter({ names: clutter, route: 1, s0: r[0], s1: r[1], side: [1.8, 1.95], n: Math.round((r[1] - r[0]) / 5), seed: 200 + i, k: [0.85, 1.1], r: 0.3 }));
+    // first ward
+    D.scatter({ names: ['drawer', 'trash', 'stool', 'lampStand', 'chair', 'curtain', 'sideTable'], route: 1, s0: 99, s1: 119, side: [2.5, 3.9], n: 10, seed: 210, k: [0.9, 1.05], r: 0.4 });
+    // kitchens: ranges, ovens and cold stores down both walls
+    const kit = ['fridge', 'counter', 'stove', 'counterSink', 'oven', 'ktableD', 'counter', 'stove', 'ktable', 'fridge', 'counter', 'oven'];
+    for (let s = 152.5, i = 0; s < 184; s += 2.15, i++) { wall(kit[i % kit.length], 1, s, 1, { off: 0.6 }); wall(kit[(i + 5) % kit.length], 1, s + 1.1, -1, { off: 0.6 }); }
+    D.scatter({ names: ['crateFood', 'pot', 'crateFood', 'barrel', 'potStew', 'trash2', 'stool'], route: 1, s0: 152, s1: 184, side: [2.4, 4.4], n: 12, seed: 220, k: [0.9, 1.1], r: 0.35 });
+    // children's ward, lifts
+    D.scatter({ names: ['bookshelf', 'box', 'stool', 'plant2', 'boxOpen', 'drawer', 'trash', 'chair'], route: 1, s0: 204, s1: 231, side: [2.6, 5.0], n: 12, seed: 230, k: [0.75, 1.0], r: 0.4 });
+    [['bench', 239, 1], ['plant', 242.5, 1], ['trash', 244, -1], ['coatrack', 240, -1], ['bench', 246, -1]].forEach((q) => wall(q[0], 1, q[1], q[2]));
+    // below stairs (left road): boilers, laundry, baths, the mortuary
+    D.scatter({ names: ['barrel', 'crates', 'crate', 'trash2', 'box', 'boxOpen', 'washer', 'dryer', 'bathtub', 'coffin', 'urn', 'stool', 'sink'], route: 1, s0: SD + 12, s1: END - 34, side: [1.8, 5.2], n: 46, seed: 240, k: [0.9, 1.1], r: 0.4 });
+    // the old wing (right road): X-ray, the theatre, the sleep ward
+    D.scatter({ names: ['drawer', 'drawer2', 'cabinet', 'shelf', 'stool', 'trash', 'sideTable', 'lampStand', 'box', 'chair', 'sink', 'firstaid', 'curtain'], route: 2, s0: SD + 12, s1: END - 34, side: [1.8, 5.2], n: 46, seed: 250, k: [0.9, 1.1], r: 0.4 });
+    // the day room
+    [1, 2].forEach((r) => D.scatter({ names: ['couch', 'chair', 'tableR', 'plant', 'bookshelf', 'lampStand', 'chair', 'sideTable', 'plant2', 'bench'], route: r, s0: END - 30, s1: END - 3, side: [2.4, 5.2], n: 14, seed: 260 + r, k: [0.9, 1.05], r: 0.5 }));
+  }
+  return { 1: wren, 2: village, 3: hospital };
+})();
+
 /* ===== HOLLOW LINE · TV world: the branch line, built from boxes and fog ===== */
 HL.World = (function () {
   'use strict';
@@ -1834,7 +2037,9 @@ HL.World = (function () {
     });
   }
   function makeTextures() {
-    tex.ground = ctex(64, 64, (g, w, h) => speckle(g, w, h, '#2b4034', ['#22352a', '#35503f', '#1c2c23', '#3c5a47', '#2a3a26'], 520, 1), true);
+    tex.ground = ctex(128, 128, (g, w, h) => { speckle(g, w, h, '#2b4034', ['#22352a', '#35503f', '#1c2c23', '#3c5a47', '#2a3a26'], 2100, 1); const r = rng(5);
+      for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * h, q = 5 + r() * 9, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, i % 3 ? 'rgba(18,28,22,.55)' : 'rgba(70,96,74,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; [-w, 0, w].forEach((ox) => [-h, 0, h].forEach((oy) => g.fillRect(x + ox - q, y + oy - q, q * 2, q * 2))); }
+      for (let i = 0; i < 150; i++) { g.strokeStyle = i % 4 ? 'rgba(74,104,78,.5)' : 'rgba(96,92,60,.45)'; g.lineWidth = 1; const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 3); g.stroke(); } }, true);
     tex.gravel = ctex(64, 64, (g, w, h) => speckle(g, w, h, '#6a655b', ['#7f796c', '#514d45', '#8d8778', '#433f38'], 620, 2), true);
     tex.plank = ctex(64, 64, (g, w, h) => { speckle(g, w, h, '#6b5139', ['#5c4530', '#7a5d42', '#523d2a'], 260, 3); g.fillStyle = '#2a1f15'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 2, h); }, true);
     tex.brick = ctex(64, 64, (g, w, h) => {
@@ -1926,8 +2131,13 @@ HL.World = (function () {
     moon = new T3.Sprite(new T3.SpriteMaterial({ map: tex.moon, blending: T3.AdditiveBlending, fog: false, depthWrite: false })); moon.scale.set(95, 95, 1); moon.renderOrder = -1; scene.add(moon);
   }
   function buildGround() {
-    tex.ground.repeat.set(170, 210);
-    const g = mesh(new T3.PlaneGeometry(900, 1100), lam(0xffffff, tex.ground), 0, 0, -270); g.rotation.x = -Math.PI / 2;
+    tex.ground.repeat.set(110, 135);
+    // one texture over 900 m reads as a flat sheet: the mesh carries slow patches of damp, frost and bare earth in its vertices
+    const gg = new T3.PlaneGeometry(900, 1100, 75, 92), pa = gg.attributes.position, col = new Float32Array(pa.count * 3), hh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz); return lerp(lerp(hh(xi, zi), hh(xi + 1, zi), sx), lerp(hh(xi, zi + 1), hh(xi + 1, zi + 1), sx), sz); };
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getY(i), a = vn(x / 41, z / 41), b = vn(x / 19 + 9, z / 19 + 4), c = vn(x / 90 + 3, z / 90 + 7), v = 0.62 + 0.55 * (0.55 * a + 0.3 * b + 0.15 * c), e = Math.max(0, b - 0.62) * 1.6; col[i * 3] = v * (1 + 0.5 * e); col[i * 3 + 1] = v * (1 + 0.12 * e); col[i * 3 + 2] = v * (1 - 0.25 * e + 0.25 * Math.max(0, c - 0.5)); }
+    gg.setAttribute('color', new T3.BufferAttribute(col, 3)); const gm = lam(0xffffff, tex.ground); gm.vertexColors = true;
+    const g = mesh(gg, gm, 0, 0, -270); g.rotation.x = -Math.PI / 2; g.userData.noCast = true;
   }
   function buildTrack() {
     const bal = lam(0x8f8f8f, tex.gravel), steel = lam(0xaab4be), tie = lam(0x4a3828);
@@ -2162,7 +2372,7 @@ HL.World = (function () {
     }
     // reeds along the near shore of the mere
     for (let s = LAKE.a; s < LAKE.b; s += 0.7) { const p = at(2, s, LAKE.left - 0.3 + r() * 1.6, 0); tuft.push([p[0], 0, p[2], 0.8 + r() * 0.8, r()]); }
-    inst(merge([new T3.PlaneGeometry(1, 1).translate(0, 0.5, 0), new T3.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(Math.PI / 2)]), new T3.MeshLambertMaterial({ map: tex.grass, alphaTest: 0.5, side: T3.DoubleSide }), tuft, (o, q) => { o.rotation.y = q[4] * 3.1; o.scale.set(q[3] * 1.3, q[3], q[3] * 1.3); return [1.2 + q[4] * 0.6, 1.3 + q[4] * 0.6, 1.2 + q[4] * 0.4]; });
+    inst(merge([new T3.PlaneGeometry(1, 1).translate(0, 0.5, 0), new T3.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(Math.PI / 2)]), new T3.MeshLambertMaterial({ map: tex.grass, alphaTest: 0.5, side: T3.DoubleSide }), tuft, (o, q) => { o.rotation.y = q[4] * 3.1; o.scale.set(q[3] * 1.3, q[3], q[3] * 1.3); return [0.66 + q[4] * 0.3, 0.76 + q[4] * 0.32, 0.68 + q[4] * 0.22]; });
     inst(new T3.IcosahedronGeometry(1, 0), lam(0xffffff, tex.pine), bush, (o, q) => { o.position.y = q[3] * 0.32; o.rotation.y = q[4] * 6; o.scale.set(q[3] * 1.25, q[3] * 0.7, q[3] * 1.1); return [0.2 + q[4] * 0.12, 0.42 + q[4] * 0.18, 0.33 + q[4] * 0.1]; });
     inst(new T3.DodecahedronGeometry(1, 0), lam(0xffffff), rock, (o, q) => { o.position.y = q[3] * 0.3; o.rotation.set(q[4] * 3, q[4] * 5, 0); o.scale.set(q[3] * 1.3, q[3] * 0.8, q[3]); const v = 0.25 + q[4] * 0.14; return [v, v, v * 1.05]; });
     inst(merge([new T3.CylinderGeometry(0.045, 0.13, 1, 5).translate(0, 0.5, 0), new T3.CylinderGeometry(0.015, 0.04, 0.42, 4).rotateZ(0.95).translate(0.17, 0.6, 0), new T3.CylinderGeometry(0.015, 0.04, 0.5, 4).rotateZ(-1.05).translate(-0.2, 0.74, 0), new T3.CylinderGeometry(0.012, 0.03, 0.36, 4).rotateX(0.8).translate(0, 0.88, 0.12)]),
@@ -2184,11 +2394,11 @@ HL.World = (function () {
     nose = new T3.Group(); scene.add(nose);
     const wood = lam(0x3a2c20), iron = lam(0x2a2f34);
     const dk = tex.plank.clone(); dk.needsUpdate = true; dk.repeat.set(2, 3);
-    box(2.0, 0.12, 3.1, lam(0x8a7a66, dk), 0, 0.55, -1.95, nose); box(2.25, 0.24, 0.22, wood, 0, 0.5, -3.5, nose);
-    [-0.98, 0.98].forEach((x) => box(0.09, 0.56, 0.09, iron, x, 0.86, -3.42, nose)); box(2.05, 0.07, 0.07, iron, 0, 1.12, -3.42, nose);
-    cyl(0.025, 0.025, 0.9, 5, iron, 0.55, 1.0, -2.6, nose).rotation.x = 0.35;
-    box(0.2, 0.26, 0.2, iron, -0.98, 1.3, -3.42, nose);
-    refs.noseLamp = glow(0xffc27a, 0.75); refs.noseLamp.position.set(-0.98, 1.3, -3.38); nose.add(refs.noseLamp);
+    const made = HL.Props.trolley(nose, tex.plank);   // a real wagon if the models arrived, planks and posts if not
+    if (!made) { box(2.0, 0.12, 3.1, lam(0x8a7a66, dk), 0, 0.55, -1.95, nose); box(2.25, 0.24, 0.22, wood, 0, 0.5, -3.5, nose); }
+    if (!made) { [-0.98, 0.98].forEach((x) => box(0.09, 0.56, 0.09, iron, x, 0.86, -3.42, nose)); box(2.05, 0.07, 0.07, iron, 0, 1.12, -3.42, nose); cyl(0.025, 0.025, 0.9, 5, iron, 0.55, 1.0, -2.6, nose).rotation.x = 0.35; }
+    if (!made) box(0.2, 0.26, 0.2, iron, -0.98, 1.3, -3.42, nose);
+    refs.noseLamp = glow(0xffc27a, 0.75); refs.noseLamp.position.set(-0.98, 1.3, -3.38); nose.add(refs.noseLamp); if (made) refs.noseLamp.position.set(made.lamp[0], made.lamp[1], made.lamp[2]); refs.noseFront = made ? made.front : 3.42;
   }
   function buildDress() {
     const iron = lam(0x2a2f34), brick = lam(0x6f493a, tex.brick);
@@ -2237,20 +2447,38 @@ HL.World = (function () {
   const worlds = {}, builders = {};
   // other tracks build their own scene with this kit; helpers add to whichever scene is being built
   const kit = { tex: tex, ctex: ctex, speckle: speckle, board: board, lam: lam, mesh: mesh, box: box, cyl: cyl, place: place, ribbon: ribbon, merge: merge, glow: glow, decal: decal, set3: set3, inst: inst };
+  // real shadows: everything solid receives them and all but the very large things cast them; one light per world throws them
+  function shade(W) {
+    W.scene.traverse((m) => { if (!m.isMesh || !m.material || !m.material.isMeshLambertMaterial || m.material.transparent) return; m.receiveShadow = true; if (m.userData.noCast) { m.castShadow = false; return; } if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if (m.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) < 45) m.castShadow = m.castShadow || !m.userData.prop || true; });
+    if (W.ride) W.ride.traverse((m) => { m.castShadow = false; });
+    const L = W.sun; if (!L) return; L.castShadow = true; L.shadow.mapSize.set(2048, 2048); const c = L.shadow.camera; c.left = -46; c.right = 46; c.top = 46; c.bottom = -46; c.near = 1; c.far = 240; c.updateProjectionMatrix(); L.shadow.bias = -0.0006; L.shadow.normalBias = 0.07;
+    W.sunDir = L.position.clone().normalize(); W.scene.add(L.target); const zx = W.sunDir, xx = new T3.Vector3(0, 1, 0).cross(zx).normalize(); W.sunX = xx; W.sunY = zx.clone().cross(xx).normalize();
+  }
+  // the shadow box rides ahead of the camera, moved a whole texel at a time along the light's own axes so still shadows do not crawl
+  function follow(W, cam) {
+    const L = W.sun, d = W.sunDir, q = 92 / 2048, X = W.sunX, Y = W.sunY, p = [cam.eye[0] + cam.f[0] * 26, cam.eye[1] - 1.7, cam.eye[2] + cam.f[2] * 26];
+    const a = p[0] * X.x + p[1] * X.y + p[2] * X.z, b = p[0] * Y.x + p[1] * Y.y + p[2] * Y.z, da = Math.round(a / q) * q - a, db = Math.round(b / q) * q - b;
+    p[0] += X.x * da + Y.x * db; p[1] += X.y * da + Y.y * db; p[2] += X.z * da + Y.z * db;
+    L.target.position.set(p[0], p[1], p[2]); L.target.updateMatrixWorld(); L.position.set(p[0] + d.x * 110, p[1] + d.y * 110, p[2] + d.z * 110);
+  }
+  /* cast shadows cost about as much again as drawing the scene. A machine that cannot hold 25 frames a second for eight seconds
+     running loses them for the rest of the sitting; everything else stays. */
+  const gov = { n: 0, sum: 0, bad: 0, off: false, force: null, last: 0 };
+  function govern() { const now = performance.now(), dt = now - gov.last; gov.last = now; if (gov.off || gov.force != null || dt <= 0 || dt > 250) return; gov.n++; gov.sum += dt; if (gov.n < 100) return; const avg = gov.sum / gov.n; gov.n = 0; gov.sum = 0; gov.bad = avg > 40 ? gov.bad + 1 : 0; if (gov.bad >= 2) gov.off = true; }
   function ensure(n) {
     if (worlds[n]) return worlds[n];
     const W = { scene: new T3.Scene(), viz: [], anim: [], refs: {} }, prev = scene; scene = W.scene;
-    builders[n](Object.assign({ T3: T3, scene: W.scene, viz: W.viz, anim: W.anim, refs: W.refs, W: W }, kit));
-    scene = prev; W.viz.forEach((v) => { v.sub = HL.byId[v.id] || null; }); worlds[n] = W; return W;
+    const K = Object.assign({ T3: T3, scene: W.scene, viz: W.viz, anim: W.anim, refs: W.refs, W: W }, kit); builders[n](K); if (n === 2 && HL.Dress && HL.Dress[2]) { HL.Dress[2](K); HL.Props.bake(W.scene); }
+    scene = prev; W.viz.forEach((v) => { v.sub = HL.byId[v.id] || null; }); shade(W); worlds[n] = W; return W;
   }
   function init(canvas) {
     T3 = window.THREE;
     renderer = new T3.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(1); renderer.setSize(640, 480, false);
+    renderer.setPixelRatio(1); renderer.setSize(640, 480, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFShadowMap;
     scene = new T3.Scene(); fog = new T3.Fog(0x131d2a, 5, 88); scene.fog = fog;
     camera = new T3.PerspectiveCamera(GEO.fov * 180 / Math.PI, GEO.aspect, 0.2, 560);
-    hemi = new T3.HemisphereLight(0x7f9cc6, 0x0c120e, 0.6); scene.add(hemi);
-    moonLight = new T3.DirectionalLight(0x9db8e4, 0.5); moonLight.position.set(-0.45, 0.6, -0.5); scene.add(moonLight);
+    hemi = new T3.HemisphereLight(0x7f9cc6, 0x0c120e, 0.5); scene.add(hemi);
+    moonLight = new T3.DirectionalLight(0x9db8e4, 0.72); moonLight.position.set(-0.45, 0.6, -0.5); scene.add(moonLight);
     headLamp = new T3.PointLight(0xffc98a, 0.95, 30, 1.5); scene.add(headLamp);
     flashLight = new T3.PointLight(0xdfeaff, 0, 46, 1.2); scene.add(flashLight);
     HL.use(1);
@@ -2258,7 +2486,8 @@ HL.World = (function () {
     HL.FX.build({ T3: T3, scene: scene, tex: tex, viz: viz, anim: anim, refs: refs, lam: lam, mesh: mesh, box: box, cyl: cyl, place: place, ribbon: ribbon, merge: merge, glow: glow, decal: decal, set3: set3 });
     if (HL.Art && HL.Art.wren) HL.Art.wren(Object.assign({ T3: T3, scene: scene, viz: viz, anim: anim, refs: refs }, kit));
     viz.forEach((v) => { v.sub = HL.byId[v.id] || null; });
-    worlds[1] = { scene: scene, viz: viz, anim: anim, refs: refs, frame: wrenFrame, flash: flashLight, lo: [0.9, 1.0, 1.12], hi: [1.07, 1.0, 0.92], sat: 1 };
+    worlds[1] = { scene: scene, viz: viz, anim: anim, refs: refs, frame: wrenFrame, flash: flashLight, lo: [0.9, 1.0, 1.12], hi: [1.07, 1.0, 0.92], sat: 1, sun: moonLight, ride: nose };
+    if (HL.Dress && HL.Dress[1]) { HL.Dress[1](Object.assign({ T3: T3, scene: scene, viz: viz, anim: anim, refs: refs, W: worlds[1] }, kit)); HL.Props.bake(scene); } shade(worlds[1]);
     initPost();
   }
   const FOGA = [0.075, 0.115, 0.165], FOGB = [0.012, 0.012, 0.016];
@@ -2270,10 +2499,10 @@ HL.World = (function () {
     const lake = route === 2 ? smooth((s - (LAKE.a - 14)) / 16) * (1 - smooth((s - (LAKE.b - 6)) / 16)) : 0;
     // the trolley
     const np = at(r, s, 0, 0), T = tan(r, s); nose.position.set(np[0], np[1], np[2]); nose.rotation.y = Math.atan2(-T[0], -T[1]);
-    const lp = at(r, s + 3.3, -0.98, 1.35); headLamp.position.set(lp[0], lp[1] + 0.2, lp[2]);
+    const lp = at(r, s + refs.noseFront - 0.35, -0.9, 1.55); headLamp.position.set(lp[0], lp[1] + 0.2, lp[2]);
     const dim = Math.max(refs.dim || 0, 0.75 * (st.omen || 0) * (0.6 + 0.4 * Math.sin(wall * 37))); refs.dim = 0; refs.noseLamp.material.opacity = (0.8 + 0.12 * Math.sin(wall * 11)) * (1 - 0.8 * dim);
     fog.color.setRGB(lerp(FOGA[0], FOGB[0], tun), lerp(FOGA[1], FOGB[1], tun), lerp(FOGA[2], FOGB[2], tun)); fog.far = lerp(88, 62, tun);
-    hemi.intensity = lerp(0.6, 0.1, tun); moonLight.intensity = lerp(0.5, 0, tun); headLamp.intensity = lerp(1.0, 1.8, tun) * (1 - 0.7 * dim);
+    hemi.intensity = lerp(0.5, 0.1, tun); moonLight.intensity = lerp(0.72, 0, tun); headLamp.intensity = lerp(1.0, 1.8, tun) * (1 - 0.7 * dim);
     mists.forEach((q, i) => { q.m.position.set(cam.eye[0], q.y + (lake ? 0.15 : 0), cam.eye[2]); q.t.offset.set(cam.eye[0] * q.rep / 150 + wall * q.drift, -cam.eye[2] * q.rep / 150 + wall * q.drift * 0.6); q.m.material.opacity = q.op * (1 - tun) * (1 + 0.5 * lake); });
     return { tun: tun, lake: lake };
   }
@@ -2306,6 +2535,8 @@ HL.World = (function () {
   function render(t, route, wall, st) {
     const W = ensure(HL.CASE.id), cam = HL.camAt(route, t);
     camera.position.set(cam.eye[0], cam.eye[1], cam.eye[2]); camera.lookAt(cam.tgt[0], cam.tgt[1], cam.tgt[2]);
+    if (W.sun) follow(W, cam);
+    { const L = W.sun || W.spot; if (L) { const on = gov.force != null ? gov.force : !gov.off; if (L.castShadow !== on) { L.castShadow = on; W.scene.traverse((m) => { if (m.material && m.material.isMeshLambertMaterial) m.material.needsUpdate = true; }); } } govern(); }
     const env = W.frame(t, route, wall, st, cam) || {};
     const fl = st.flash || 0; if (W.flash) { W.flash.position.set(cam.eye[0] + cam.f[0] * 4.5, cam.eye[1] + 1.4, cam.eye[2] + cam.f[2] * 4.5); W.flash.intensity = fl * (W.flashK || 2.2); }
     let best = null, bm = 0;
@@ -2329,7 +2560,7 @@ HL.World = (function () {
     pass(post.fin, null);
     return { cam: cam, tun: env.tun || 0, lake: env.lake || 0, best: best, bm: bm };
   }
-  return { init: init, render: render, register: (n, fn) => { builders[n] = fn; }, camera: () => camera };
+  return { init: init, render: render, register: (n, fn) => { builders[n] = fn; }, camera: () => camera, world: (n) => worlds[n || HL.CASE.id], gl: () => renderer, shadows: (v) => { if (v !== undefined) gov.force = v; return gov; } };
 })();
 
 /* ===== HOLLOW LINE · TV effects =====
@@ -2652,11 +2883,12 @@ HL.Art = (function () {
     };
     A.trolley = (plankTex) => {
       const nose = add(new T3.Group()), wood = K.lam(0x3a2c20), iron = K.lam(0x2a2f34);
-      K.box(2.0, 0.12, 3.1, K.lam(0x8a7a66, plankTex), 0, 0.55, -1.95, nose); K.box(2.25, 0.24, 0.22, wood, 0, 0.5, -3.5, nose);
-      [-0.98, 0.98].forEach((x) => K.box(0.09, 0.56, 0.09, iron, x, 0.86, -3.42, nose)); K.box(2.05, 0.07, 0.07, iron, 0, 1.12, -3.42, nose);
-      K.box(0.2, 0.26, 0.2, iron, -0.98, 1.3, -3.42, nose);
-      const lamp = A.glow(0xffc27a, 0.75, -0.98, 1.3, -3.38, nose), light = add(new T3.PointLight(0xffc98a, 1, 30, 1.5));
-      return { nose: nose, lamp: lamp, light: light, follow: (r, s, wall, dim) => { const np = at(r, s, 0, 0), T = tan(r, s), lp = at(r, s + 3.3, -0.98, 1.55); nose.position.set(np[0], np[1], np[2]); nose.rotation.y = Math.atan2(-T[0], -T[1]); light.position.set(lp[0], lp[1], lp[2]); lamp.material.opacity = (0.8 + 0.12 * Math.sin(wall * 11)) * (1 - 0.85 * dim); light.intensity = (1 - 0.8 * dim); } };
+      const made = HL.Props.trolley(nose, plankTex), front = made ? made.front : 3.42;
+      if (!made) { K.box(2.0, 0.12, 3.1, K.lam(0x8a7a66, plankTex), 0, 0.55, -1.95, nose); K.box(2.25, 0.24, 0.22, wood, 0, 0.5, -3.5, nose); }
+      if (!made) { [-0.98, 0.98].forEach((x) => K.box(0.09, 0.56, 0.09, iron, x, 0.86, -3.42, nose)); K.box(2.05, 0.07, 0.07, iron, 0, 1.12, -3.42, nose); }
+      if (!made) K.box(0.2, 0.26, 0.2, iron, -0.98, 1.3, -3.42, nose);
+      const lamp = A.glow(0xffc27a, 0.75, made ? made.lamp[0] : -0.98, made ? made.lamp[1] : 1.3, made ? made.lamp[2] : -3.38, nose), light = add(new T3.PointLight(0xffc98a, 1, 30, 1.5));
+      return { nose: nose, lamp: lamp, light: light, follow: (r, s, wall, dim) => { const np = at(r, s, 0, 0), T = tan(r, s), lp = at(r, s + front - 0.35, -0.9, 1.75); nose.position.set(np[0], np[1], np[2]); nose.rotation.y = Math.atan2(-T[0], -T[1]); light.position.set(lp[0], lp[1], lp[2]); lamp.material.opacity = (0.8 + 0.12 * Math.sin(wall * 11)) * (1 - 0.85 * dim); light.intensity = (1 - 0.8 * dim); } };
     };
 
     /* ---------- signs: what a spirit does to the world ---------- */
@@ -2726,8 +2958,8 @@ HL.World.register(2, function (K) {
 
   /* ---------- sky, ground, the lane ---------- */
   const fog = new T3.Fog(0x33283a, 6, 100); K.scene.fog = fog;
-  const hemi = new T3.HemisphereLight(0x9a86b8, 0x1a1712, 0.62); K.scene.add(hemi);
-  const sun = new T3.DirectionalLight(0xff9a5a, 0.5); sun.position.set(-0.8, 0.22, -0.3); K.scene.add(sun);
+  const hemi = new T3.HemisphereLight(0x9a86b8, 0x1a1712, 0.5); K.scene.add(hemi);
+  const sun = new T3.DirectionalLight(0xff9a5a, 0.95); sun.position.set(-0.8, 0.36, -0.3); K.scene.add(sun); W.sun = sun;
   const moon = new T3.DirectionalLight(0x8fa8d8, 0.1); moon.position.set(0.5, 0.7, 0.4); K.scene.add(moon);
   W.flash = new T3.PointLight(0xdfeaff, 0, 46, 1.2); K.scene.add(W.flash);
   const sk = A.sky([[-0.1, 0x4a1e1a], [0.0, 0xd0662c], [0.1, 0x9a4250], [0.3, 0x3a2a5c], [1, 0x0c0e26]], 240, 0xd8d0e8);
@@ -2736,7 +2968,7 @@ HL.World.register(2, function (K) {
   { const hg = new T3.PlaneGeometry(600, 260, 1, 26); hg.rotateX(-Math.PI / 2); hg.translate(0, 0, -522); const p = hg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, HILL(p.getZ(i))); hg.computeVertexNormals(); const ht = tx.grass.clone(); ht.needsUpdate = true; ht.repeat.set(150, 65); K.mesh(hg, lam(0xffffff, ht)); }
   const laneM = lam(0xffffff, tx.lane, DS);
   [[1, -24, END + 14], [2, SD - 2, END + 14]].forEach((q) => { K.ribbon(q[0], q[1], q[2], 2, [[-2.7, 0.03, 0], [2.7, 0.03, 1]], laneM, 5); A.track(q[0], q[1], q[2], tx.lane, 0x3a2e22); });
-  const cart = A.trolley(A.tx(64, 64, (g, w, h) => P.planks(g, w, h, rng(13), 16, ['#6b5139', '#7a5d42', '#5c4530'], '#2a1f15'), 1, 2, 3));
+  const cart = A.trolley(A.tx(64, 64, (g, w, h) => P.planks(g, w, h, rng(13), 16, ['#6b5139', '#7a5d42', '#5c4530'], '#2a1f15'), 1, 2, 3)); K.W.ride = cart.nose;
   const flame = (size, x, y, z, parent, op) => { const s = new T3.Sprite(new T3.SpriteMaterial({ map: tx.flame, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); s.scale.set(size * 0.62, size, 1); s.position.set(x, y, z); (parent || K.scene).add(s); flames.push({ s: s, z: size, o: op == null ? 1 : op, k: 1 }); return flames[flames.length - 1]; };
   // a lantern or a torch: something bright, the glow around it, the light it throws on the ground, and a share of the real lights
   function lantern(p, color, power, pole, torch) {
@@ -3060,7 +3292,7 @@ HL.World.register(3, function (K) {
   hang(1, SD + 26, ['BOILERS · HYDROTHERAPY · MORTUARY'], '#1f2c3a'); hang(2, SD + 26, ['X-RAY · THEATRES · WARD 7'], '#3a2f1a'); hang(1, END - 13, ['DAY ROOM']); hang(2, END - 13, ['DAY ROOM']);
   const trolley = (parent) => { const g = A.grp(0, 0, 0, parent); K.box(0.62, 0.05, 1.7, steelM, 0, 0.82, 0, g); K.box(0.6, 0.03, 1.6, steelM, 0, 0.3, 0, g); [[-0.28, -0.8], [0.28, -0.8], [-0.28, 0.8], [0.28, 0.8]].forEach((q) => { K.cyl(0.018, 0.018, 0.8, 5, chrome, q[0], 0.42, q[1], g); K.cyl(0.06, 0.06, 0.03, 8, dark, q[0], 0.06, q[1], g).rotation.z = Math.PI / 2; }); K.box(0.6, 0.1, 1.5, lam(0x8c8c82, tx.sheet), 0, 0.9, 0, g); return g; };
   const mattT = A.tx(64, 64, (g, w, h) => { const r = rng(41); g.fillStyle = '#c9c2a6'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(70,90,120,.5)'; g.fillRect(x, 0, 2, h); } P.cloud(g, w, h, r, 20, 0.3, '70,50,20'); }, 1), mattM = lam(0xc0c0b4, mattT), blankM = lam(0x7e8c90, tx.sheet), lockM = lam(0x9a987e, plainT);
-  const bed = (route, s, sd, hump) => { const side = sd * (HW(route, s) - 1.25), g = G(route, s, side); g.updateMatrixWorld(true); const Mw = g.matrixWorld.clone();
+  const bed = (route, s, sd, hump) => { const side = sd * (HW(route, s) - 1.25), g = G(route, s, side); if (HL.Props.wardBed(g, sd, hump)) { shadow(route, s, side, 1.5, 2.5); return g; } g.updateMatrixWorld(true); const Mw = g.matrixWorld.clone();
     [-0.45, 0.45].forEach((z) => { bx(ironM, Mw, 2.0, 0.05, 0.035, 0, 0.47, z); [-0.94, 0.94].forEach((x) => { cy(ironM, Mw, 0.02, 0.02, 0.4, 6, x, 0.26, z); cy(dark, Mw, 0.05, 0.05, 0.035, 8, x, 0.05, z, Math.PI / 2); }); });
     [-0.97, 0.97].forEach((x) => bx(ironM, Mw, 0.035, 0.05, 0.93, x, 0.47, 0)); bx(mattM, Mw, 1.9, 0.15, 0.88, 0, 0.57, 0); bx(blankM, Mw, 1.2, 0.07 + (hump || 0), 0.92, -sd * 0.33, 0.665 + (hump || 0) / 2, 0); bx(whiteM, Mw, 0.2, 0.075, 0.93, sd * 0.36, 0.67, 0);
     put(whiteM, new T3.SphereGeometry(1, 10, 6).scale(0.2, 0.075, 0.3), Mw, sd * 0.72, 0.7, 0);
@@ -3074,9 +3306,12 @@ HL.World.register(3, function (K) {
   /* ---------- the bed you ride ---------- */
   const ride = A.grp(0, 0, 0), bedLight = new T3.PointLight(0xffc98a, 0.9, 16, 1.6); K.scene.add(bedLight);
   { const bl = new T3.MeshLambertMaterial({ color: 0x4e585e, map: tx.sheet, emissive: 0x0a0c0d }); K.box(1.06, 0.035, 0.1, bl, 0, 0.79, -0.95, ride); [-0.55, 0.55].forEach((x) => { K.box(0.025, 0.025, 1.25, ironM, x, 0.96, -2.15, ride); [-1.55, -2.75].forEach((z) => K.box(0.02, 0.34, 0.02, ironM, x, 0.8, z, ride)); }); }
-  K.box(1.05, 0.12, 2.6, lam(0x4a545a, tx.sheet), 0, 0.72, -1.5, ride); K.box(1.1, 0.06, 2.7, chrome, 0, 0.62, -1.5, ride); [-0.52, 0.52].forEach((x) => K.cyl(0.022, 0.022, 0.75, 6, chrome, x, 0.98, -2.82, ride)); K.cyl(0.022, 0.022, 1.06, 6, chrome, 0, 1.34, -2.82, ride).rotation.z = Math.PI / 2; K.cyl(0.018, 0.018, 1.06, 6, chrome, 0, 1.02, -2.82, ride).rotation.z = Math.PI / 2;
+  const wool = A.tx(64, 128, (g, w, h) => { const r = rng(23); g.fillStyle = '#8d9c98'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 2) { g.fillStyle = 'rgba(30,40,40,' + (0.06 + 0.07 * r()) + ')'; g.fillRect(0, y, w, 1); } for (let x = 0; x < w; x += 2) { g.fillStyle = 'rgba(230,235,225,' + (0.03 + 0.05 * r()) + ')'; g.fillRect(x, 0, 1, h); } g.fillStyle = '#5a3a36'; g.fillRect(0, 13, w, 5); g.fillRect(0, 21, w, 2); g.fillStyle = '#d8d4c4'; g.fillRect(0, h - 12, w, 12); P.blotch(g, w, h, r, 4, '60,50,30', 0.16, 16); });
+  const rideG = HL.Props.rideBed(ride, wool);
+  if (!rideG) { K.box(1.05, 0.12, 2.6, lam(0x4a545a, tx.sheet), 0, 0.72, -1.5, ride); K.box(1.1, 0.06, 2.7, chrome, 0, 0.62, -1.5, ride); } [-0.52, 0.52].forEach((x) => K.cyl(0.022, 0.022, 0.75, 6, chrome, x, 0.98, -2.82, ride)); K.cyl(0.022, 0.022, 1.06, 6, chrome, 0, 1.34, -2.82, ride).rotation.z = Math.PI / 2; K.cyl(0.018, 0.018, 1.06, 6, chrome, 0, 1.02, -2.82, ride).rotation.z = Math.PI / 2;
   const chart = A.grp(0.2, 1.31, -2.78, ride); { const ch = K.mesh(new T3.PlaneGeometry(0.3, 0.42), new T3.MeshBasicMaterial({ map: A.tx(64, 96, (g) => { g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, 64, 96); g.fillStyle = '#6a5a3a'; g.fillRect(18, 0, 28, 8); for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(40,60,90,.5)'; g.fillRect(6, 20 + i * 9, 52, 1); } g.strokeStyle = '#a82a22'; g.lineWidth = 1.5; g.beginPath(); [40, 36, 44, 30, 52, 26, 60, 22].forEach((y, i) => g.lineTo(8 + i * 7, y)); g.stroke(); P.text(g, 'NIL BY MOUTH', 32, 88, 6, '#1a1a16'); }), color: 0xa8a898 }), 0, -0.21, 0, chart); chart.rotation.z = 0.05; }
-  K.box(0.15, 0.04, 0.15, dark, -0.52, 1.37, -2.82, ride); K.box(0.15, 0.05, 0.15, dark, -0.52, 1.6, -2.82, ride); K.box(0.11, 0.2, 0.11, new T3.MeshBasicMaterial({ color: 0xc09050 }), -0.52, 1.48, -2.82, ride); K.mesh(new T3.TorusGeometry(0.07, 0.008, 4, 10, Math.PI), dark, -0.52, 1.62, -2.82, ride); const bedLamp = A.glow(0xffc27a, 0.5, -0.52, 1.48, -2.7, ride);
+  if (!HL.Props.put('lantern', -0.52, 1.34, -2.82, 0.5, 0.78, ride)) { K.box(0.15, 0.04, 0.15, dark, -0.52, 1.37, -2.82, ride); K.box(0.15, 0.05, 0.15, dark, -0.52, 1.6, -2.82, ride); K.box(0.11, 0.2, 0.11, new T3.MeshBasicMaterial({ color: 0xc09050 }), -0.52, 1.48, -2.82, ride); K.mesh(new T3.TorusGeometry(0.07, 0.008, 4, 10, Math.PI), dark, -0.52, 1.62, -2.82, ride); }
+  W.ride = ride; W.spot = new T3.SpotLight(0xffd9a0, 1.15, 30, 0.9, 0.6, 1.25); W.spot.castShadow = true; W.spot.shadow.mapSize.set(1024, 1024); W.spot.shadow.camera.near = 0.5; W.spot.shadow.camera.far = 30; W.spot.shadow.bias = -0.003; W.spot.shadow.normalBias = 0.04; K.scene.add(W.spot); K.scene.add(W.spot.target); const bedLamp = A.glow(0xffc27a, 0.5, -0.52, 1.48, -2.7, ride);
 
   /* ---------- reception ---------- */
   { const g = G(1, sa(11, 12), -4.6); K.box(1.1, 1.05, 7, lam(0x6a7a6a, tx.steel), 0, 0.52, 0, g); K.box(1.2, 0.06, 7.2, woodM, 0, 1.08, 0, g); K.box(0.08, 1.3, 7, new T3.MeshLambertMaterial({ color: 0x8aa0a0, transparent: true, opacity: 0.25 }), 0.4, 1.75, 0, g); K.mesh(new T3.PlaneGeometry(2.4, 0.4), new T3.MeshBasicMaterial({ map: board(192, 32, '#e8e4cc', '#1a1a16', ['ENQUIRIES']), color: 0xb0b0a0 }), 0.5, 2.7, 0, g).rotation.y = Math.PI / 2;
@@ -3271,6 +3506,7 @@ HL.World.register(3, function (K) {
 
 
   /* ---------- only the road taken is there ---------- */
+  if (HL.Dress && HL.Dress[3]) { HL.Dress[3](K, { HW: HW }); HL.Props.bake(K.scene, 30, (x, z) => (z < zW ? (x < 0 ? 'L' : 'R') : 'C')); }
   const gL = new T3.Group(), gR = new T3.Group(), capL = new T3.Group(), capR = new T3.Group(), bx3 = new T3.Box3(), cv = new T3.Vector3();
   K.scene.children.slice().forEach((o) => { if (o.isLight) return; bx3.setFromObject(o); if (bx3.isEmpty()) return; bx3.getCenter(cv); if (cv.z < zW) (cv.x < 0 ? gL : gR).add(o); });
   rov.lamps.forEach((L) => { L.r = L.p[2] < zW ? (L.p[0] < 0 ? 1 : 2) : 0; });
@@ -3286,7 +3522,7 @@ HL.World.register(3, function (K) {
   W.frame = (t, route, wall, st, cam) => {
     const r = route < 1 ? 1 : route, np = at(r, cam.s, 0, 0), T = tan(r, cam.s), dim = Math.max(st.dark || 0, 0.75 * (st.omen || 0) * (0.6 + 0.4 * Math.sin(wall * 37)), 0.8 * (st.hit || 0));
     gL.visible = route !== 2; gR.visible = route !== 1; capL.visible = route === 1; capR.visible = route === 2; rov.lamps.forEach((L) => { L.off = !!L.r && route > 0 && L.r !== route; });
-    ride.position.set(np[0], np[1], np[2]); ride.rotation.y = Math.atan2(-T[0], -T[1]); const lp = at(r, cam.s + 2.9, -0.52, 1.6); bedLight.position.set(lp[0], lp[1], lp[2]); bedLight.intensity = 0.9 * (1 - 0.8 * dim); bedLamp.material.opacity = (0.55 + 0.08 * Math.sin(wall * 11)) * (1 - 0.8 * dim);
+    ride.position.set(np[0], np[1], np[2]); ride.rotation.y = Math.atan2(-T[0], -T[1]); const lp = at(r, cam.s + 2.9, -0.52, 1.6); bedLight.position.set(lp[0], lp[1], lp[2]); bedLight.intensity = 0.62 * (1 - 0.8 * dim); { const tp = at(r, cam.s + 16, 0, 0.6); W.spot.position.set(lp[0], lp[1] - 0.12, lp[2]); W.spot.target.position.set(tp[0], tp[1], tp[2]); W.spot.target.updateMatrixWorld(); W.spot.intensity = 1.5 * (1 - 0.8 * dim); } if (rideG && rideG.userData.drip) { rideG.userData.drip.rotation.z = 0.05 * Math.sin(wall * 2.3) + 0.03 * Math.sin(wall * 5.1); rideG.userData.drip.rotation.x = 0.04 * Math.sin(wall * 1.9 + 1); } bedLamp.material.opacity = (0.55 + 0.08 * Math.sin(wall * 11)) * (1 - 0.8 * dim);
     rov.update(cam, wall, 0.9 * (st.hit || 0)); hemi.intensity = 0.3 * (1 - 0.6 * (st.hit || 0));
     return { tun: 1, lake: 0 };
   };
@@ -3932,7 +4168,7 @@ HL.TV = (function () {
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.phase === 'run' && S.route === 0) { S.manual = e.key === 'ArrowLeft' ? 1 : 2; if (snd) snd.vote(S.manual); }
     });
     requestAnimationFrame(frame);
-    window.HLdbg = { S: S, warp: (w) => { const t = S.t; S.warp = w; S.t0 = performance.now() - t * 1000 / w; }, seek: (t, route, cs) => { setCase(t == null ? 1 : cs || S.cs); S.dbg = t == null ? null : { t: t, route: route == null ? 0 : route }; $('lobby').hidden = t != null; }, setCase: setCase, strike: strike, reveal: reveal, start: start, finish: finish, onData: onData, qr: qr, sound: () => { sound(); return snd; } };
+    window.HLdbg = { S: S, world: () => HL.World.world(), warp: (w) => { const t = S.t; S.warp = w; S.t0 = performance.now() - t * 1000 / w; }, seek: (t, route, cs) => { setCase(t == null ? 1 : cs || S.cs); S.dbg = t == null ? null : { t: t, route: route == null ? 0 : route }; $('lobby').hidden = t != null; }, setCase: setCase, strike: strike, reveal: reveal, start: start, finish: finish, onData: onData, qr: qr, sound: () => { sound(); return snd; } };
   }
   return { init: init };
 })();
@@ -4237,7 +4473,7 @@ HL.Cam = (function () {
   window.addEventListener('hashchange', () => location.reload());
   const company = () => { if (HL.G3 && window.THREE) HL.G3.load().catch(() => {}); };   // bodies and motions: fetched in the background, painted cards stand in until they arrive
   if (role === 'cast') load(LIB.three).then(() => HL.Casting.init());
-  else if (role === 'tv') Promise.all([load(LIB.three), load(LIB.peer), load(LIB.qr)]).then(() => { HL.TV.init(); company(); });
+  else if (role === 'tv') Promise.all([load(LIB.three), load(LIB.peer), load(LIB.qr)]).then(() => HL.Props.load().catch(() => {})).then(() => { HL.TV.init(); company(); });   // scenery models first: the worlds are built around them
   else { Promise.race([load(LIB.peer), new Promise((ok) => setTimeout(ok, 2500))]).then(() => HL.Cam.init()); load(LIB.three).then(company); }   // the phone only needs them to put a figure in a photograph
 })();
 </script>
